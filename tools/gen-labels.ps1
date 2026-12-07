@@ -41,7 +41,7 @@ $boost = Get-ResourceBlock 'sapphire_label'
 $mode  = Get-ResourceBlock 'mode_video'
 $on    = Get-ResourceBlock 'sapphire_on_desc'
 
-# Chip del modo Magic Capture (nombre interno "comice", Pixel 11 en adelante).
+# Nombre del modo Magic Capture (nombre interno "comice", Pixel 11 en adelante).
 # Hay dos cadenas con ese nombre y en frances difieren ("Magic Capture" /
 # "Capture magique"): van las dos como candidatos.
 $magic     = Get-ResourceBlock 'comice'
@@ -73,7 +73,7 @@ package com.agustin.videoboostao
  * - string/sapphire_label   -> fila "Video Boost" del panel de ajustes
  * - string/mode_video       -> chip "Video" del carrusel de modos
  * - string/sapphire_on_desc -> contentDescription del boton "on"
- * - string/comice + comice_name -> chip "Magic Capture" (Pixel 11+)
+ * - string/comice + comice_name -> nombre del modo Magic Capture (Pixel 11+)
  * NO editar a mano: regenerar con tools/gen-labels.ps1 tras cada Feature
  * Drop que cambie las cadenas.
  *
@@ -116,7 +116,7 @@ $footer = @'
         return (own + en).distinct()
     }
 
-    /** Candidatos para el chip de modo Magic Capture: idioma del sistema +
+    /** Candidatos para el nombre del modo Magic Capture: idioma del sistema +
      *  fallback en ingles. Vacio si el APK de origen no tenia el modo. */
     fun magicCaptureModeLabels(lang: String): List<String> {
         val own = MAGIC_CAPTURE_MODE_BY_LANG[normalize(lang)] ?: emptyList()
