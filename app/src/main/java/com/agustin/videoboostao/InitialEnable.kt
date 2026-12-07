@@ -29,6 +29,8 @@ object InitialEnable {
     private const val USAGE_ATTEMPTS = 4
     private const val SECURE_ATTEMPTS = 4
     private const val RETRY_MS = 500L
+    /** Lecturas del efecto tras un comando por Shizuku (ver [awaitEffect]). */
+    private const val EFFECT_POLLS = 6
 
     /**
      * Concede en UNA sola conexión los dos permisos que quiere el full-auto:
@@ -41,6 +43,22 @@ object InitialEnable {
             // `and` y no `&&`: que fallar uno no se salte el otro.
             grantUsageAccess(context) and grantSecureSettings(context)
         } ?: false
+
+    /**
+     * Lo mismo que [grantFullAutoPermissionsViaAdb] pero por Shizuku, que no
+     * necesita emparejar nada ni hace sonar la notificación de "Depuración
+     * inalámbrica". Hasta ahora la única vía Shizuku era
+     * [BankWatchService.ensureLocalPrivileges], que solo corre en plena sesión
+     * de app sensible con el full-auto encendido: quien tenía Shizuku y no ADB
+     * no podía pasar al modo bajo demanda desde su pantalla.
+     *
+     * Requiere el permiso de Shizuku ya concedido ([ShizukuManager.awaitPermission]).
+     */
+    suspend fun grantFullAutoPermissionsViaShizuku(context: Context): Boolean =
+        ShizukuManager.withShell(context) { shell ->
+            // `and` y no `&&`: que fallar uno no se salte el otro.
+            grantUsageAccessViaShell(context, shell) and grantSecureSettingsViaShell(context, shell)
+        } ?: false.also { Log.w(TAG, "Shizuku: sin permiso o el UserService no respondió") }
 
     /**
      * Se auto-concede "Acceso de uso". Con eso, el monitoreo de apps sensibles
@@ -128,6 +146,42 @@ object InitialEnable {
             if (it) Prefs.setSecureSettingsSelfGranted(context, true)
             Log.i(TAG, "WRITE_SECURE_SETTINGS concedido via ADB: $it")
         }
+    }
+
+    /** Por shell privilegiado (Shizuku). Mismo criterio que la vía ADB: se
+     *  confirma por efecto, leyendo el estado real en local. */
+    private suspend fun grantUsageAccessViaShell(context: Context, shell: PrivilegedShell): Boolean {
+        if (Capabilities.hasUsageAccess(context)) {
+            Log.i(TAG, "Acceso de uso: ya concedido; nada que hacer")
+            return true
+        }
+        shell.grantUsageAccess(context.packageName)
+        return awaitEffect { Capabilities.hasUsageAccess(context) }.also {
+            if (it) Prefs.setUsageAccessSelfGranted(context, true)
+            Log.i(TAG, "Acceso de uso concedido via Shizuku: $it")
+        }
+    }
+
+    private suspend fun grantSecureSettingsViaShell(context: Context, shell: PrivilegedShell): Boolean {
+        if (SecureSettings.canWriteNow(context)) {
+            Log.i(TAG, "Escritura local: ya concedida; nada que hacer")
+            return true
+        }
+        shell.grantSecureSettings(context.packageName)
+        return awaitEffect { SecureSettings.canWriteNow(context) }.also {
+            if (it) Prefs.setSecureSettingsSelfGranted(context, true)
+            Log.i(TAG, "WRITE_SECURE_SETTINGS concedido via Shizuku: $it")
+        }
+    }
+
+    /** Sondea [done] un rato: el comando ya volvió, pero el cambio puede tardar
+     *  un instante en verse desde este proceso. */
+    private suspend fun awaitEffect(done: () -> Boolean): Boolean {
+        repeat(EFFECT_POLLS) {
+            if (done()) return true
+            delay(RETRY_MS)
+        }
+        return done()
     }
 
     private suspend fun setUsageAccess(context: Context, allow: Boolean): Boolean {

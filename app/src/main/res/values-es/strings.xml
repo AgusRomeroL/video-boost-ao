@@ -175,13 +175,13 @@
     <string name="mode_always_body">El servicio de accesibilidad queda encendido y filtra los eventos por código. No pide permisos especiales, pero las apps sensibles lo obligan a apagarse solo.</string>
     <string name="mode_ondemand_title">Solo al abrir la Cámara</string>
     <string name="mode_ondemand_body">El servicio está apagado y se enciende solo en cuanto Pixel Camera pasa al frente; al salir se vuelve a apagar. Ningún banco lo ve nunca corriendo, así que no hay nada que apagar por ellos.</string>
-    <string name="mode_ondemand_locked">Necesita dos permisos especiales: “Acceso de uso” para detectar que la Cámara se abre, y escritura local para encender y apagar su propio servicio. Emparejá el ADB inalámbrico (o Shizuku) desde la pantalla de ADB inalámbrico y la app se los concede sola, una sola vez.</string>
+    <string name="mode_ondemand_locked">Necesita dos permisos especiales: “Acceso de uso” para detectar que la Cámara se abre, y escritura local para encender y apagar su propio servicio. Con Shizuku en marcha, o el ADB inalámbrico emparejado, la app se los concede sola, una sola vez.</string>
     <string name="mode_ondemand_ready">Listo: acceso de uso y escritura local concedidos.</string>
     <string name="mode_ondemand_missing_usage">Falta el “Acceso de uso”.</string>
     <string name="mode_ondemand_missing_secure">Falta la escritura local (WRITE_SECURE_SETTINGS).</string>
     <string name="mode_grant_now">Conceder los permisos ahora</string>
     <string name="mode_granting">Concediendo…</string>
-    <string name="mode_grant_failed">No se pudieron conceder. Encendé la “Depuración inalámbrica” y emparejá el dispositivo en la pantalla de ADB inalámbrico, después probá de nuevo.</string>
+    <string name="mode_grant_failed">No se pudieron conceder. Iniciá Shizuku y permitile el acceso a Video Boost cuando lo pida, o encendé la “Depuración inalámbrica” y emparejá el dispositivo en la pantalla de ADB inalámbrico, después probá de nuevo.</string>
     <string name="mode_linger_title">Seguir encendido al salir de la Cámara</string>
     <string name="mode_linger_value">%1$d s</string>
     <string name="mode_linger_immediate">Al instante</string>

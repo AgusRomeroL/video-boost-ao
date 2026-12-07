@@ -2,8 +2,15 @@ package com.agustin.videoboostao
 
 import android.content.ComponentName
 import android.content.Context
+import android.content.ServiceConnection
 import android.content.pm.PackageManager
+import android.os.IBinder
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import rikka.shizuku.Shizuku
+import kotlin.coroutines.resume
 
 /**
  * Envoltorio de Shizuku para el modo full-auto. Todas las llamadas al SDK van
@@ -13,6 +20,10 @@ import rikka.shizuku.Shizuku
 object ShizukuManager {
 
     private const val PERMISSION_REQUEST_CODE = 4210
+
+    /** Espera máxima a que Shizuku levante el [UserService]. El primer arranque
+     *  del proceso shell tarda bastante más que los siguientes. */
+    private const val BIND_TIMEOUT_MS = 10_000L
 
     /** Shizuku instalado y su servicio corriendo (binder vivo). */
     fun isAvailable(): Boolean = try {
@@ -54,6 +65,56 @@ object ShizukuManager {
         } catch (_: Throwable) {
             Shizuku.removeRequestPermissionResultListener(listener)
             onResult(false)
+        }
+    }
+
+    /** [requestPermission] como función suspendida, para encadenarla con lo que
+     *  necesita el permiso. Si ya estaba concedido vuelve al instante, sin
+     *  diálogo. */
+    suspend fun awaitPermission(): Boolean = suspendCancellableCoroutine { cont ->
+        requestPermission { granted -> if (cont.isActive) cont.resume(granted) }
+    }
+
+    /**
+     * Levanta el [UserService], corre [block] con el shell en IO y lo suelta.
+     * Devuelve null si no hay permiso o si Shizuku no contesta a tiempo.
+     *
+     * Es para operaciones puntuales desde la UI (conceder los permisos del modo
+     * bajo demanda). [BankWatchService] tiene su propia conexión, que vive lo
+     * que dura la sesión de la app sensible.
+     */
+    suspend fun <T> withShell(context: Context, block: suspend (PrivilegedShell) -> T): T? {
+        if (!hasPermission()) return null
+        val args = userServiceArgs(context)
+        var conn: ServiceConnection? = null
+        try {
+            val binder = withTimeoutOrNull(BIND_TIMEOUT_MS) {
+                suspendCancellableCoroutine<IBinder?> { cont ->
+                    val c = object : ServiceConnection {
+                        override fun onServiceConnected(name: ComponentName?, service: IBinder?) {
+                            if (cont.isActive) cont.resume(service)
+                        }
+
+                        override fun onServiceDisconnected(name: ComponentName?) {}
+                    }
+                    conn = c
+                    try {
+                        Shizuku.bindUserService(args, c)
+                    } catch (_: Throwable) {
+                        if (cont.isActive) cont.resume(null)
+                    }
+                }
+            }
+            if (binder == null || !binder.pingBinder()) return null
+            val shell = ShizukuPrivilegedShell(IUserService.Stub.asInterface(binder))
+            return withContext(Dispatchers.IO) { block(shell) }
+        } finally {
+            conn?.let { c ->
+                try {
+                    Shizuku.unbindUserService(args, c, true)
+                } catch (_: Throwable) {
+                }
+            }
         }
     }
 

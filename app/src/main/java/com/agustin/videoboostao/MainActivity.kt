@@ -858,6 +858,10 @@ private fun ModeScreen(onBack: () -> Unit, onOpenAdvanced: () -> Unit) {
     var usageAccess by remember { mutableStateOf(Capabilities.hasUsageAccess(context)) }
     var localSecure by remember { mutableStateOf(Capabilities.canWriteSecureSettings(context)) }
     var adbPaired by remember { mutableStateOf(AdbManager.isPaired(context)) }
+    // Solo que Shizuku esté corriendo: su permiso se pide desde el propio botón.
+    // No se mira [Capabilities.shizukuReady], que además exige el full-auto
+    // encendido y dejaba fuera justo a quien solo quiere el modo bajo demanda.
+    var shizukuAvailable by remember { mutableStateOf(ShizukuManager.isAvailable()) }
     var linger by remember { mutableStateOf(Prefs.onDemandLingerSec(context)) }
     var granting by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
@@ -867,6 +871,7 @@ private fun ModeScreen(onBack: () -> Unit, onOpenAdvanced: () -> Unit) {
         usageAccess = Capabilities.hasUsageAccess(context)
         localSecure = Capabilities.canWriteSecureSettings(context)
         adbPaired = AdbManager.isPaired(context)
+        shizukuAvailable = ShizukuManager.isAvailable()
         onPauseOrDispose { }
     }
 
@@ -997,20 +1002,30 @@ private fun ModeScreen(onBack: () -> Unit, onOpenAdvanced: () -> Unit) {
                                 failed = false
                                 granting = true
                                 scope.launch {
-                                    // Una sola conexión ADB concede los dos
-                                    // permisos (ver [InitialEnable]). Sin
-                                    // emparejar falla y el mensaje manda a la
-                                    // pantalla de ADB.
-                                    val ok = InitialEnable.grantFullAutoPermissionsViaAdb(context)
+                                    // Shizuku primero: no hay que emparejar
+                                    // nada ni suena la notificación de
+                                    // "Depuración inalámbrica". Pide su permiso
+                                    // si falta (sin diálogo si ya estaba).
+                                    var ok = shizukuAvailable &&
+                                        ShizukuManager.awaitPermission() &&
+                                        InitialEnable.grantFullAutoPermissionsViaShizuku(context)
+                                    // Si no, una sola conexión ADB concede los
+                                    // dos permisos (ver [InitialEnable]). Sin
+                                    // ninguna de las dos vías falla y el mensaje
+                                    // explica ambas.
+                                    if (!ok && adbPaired) {
+                                        ok = InitialEnable.grantFullAutoPermissionsViaAdb(context)
+                                    }
                                     granting = false
                                     failed = !ok
                                     usageAccess = Capabilities.hasUsageAccess(context)
                                     localSecure = Capabilities.canWriteSecureSettings(context)
                                     adbPaired = AdbManager.isPaired(context)
+                                    shizukuAvailable = ShizukuManager.isAvailable()
                                     CameraWatchService.sync(context)
                                 }
                             },
-                            enabled = !granting && adbPaired,
+                            enabled = !granting && (adbPaired || shizukuAvailable),
                             modifier = Modifier.fillMaxWidth(),
                         ) {
                             Text(
@@ -1030,7 +1045,7 @@ private fun ModeScreen(onBack: () -> Unit, onOpenAdvanced: () -> Unit) {
                                 modifier = Modifier.fillMaxWidth(),
                             ) { Text(stringResource(R.string.fullauto_grant_usage)) }
                         }
-                        if (failed || !adbPaired) {
+                        if (failed || (!adbPaired && !shizukuAvailable)) {
                             Text(
                                 text = stringResource(R.string.mode_grant_failed),
                                 style = MaterialTheme.typography.bodySmall,

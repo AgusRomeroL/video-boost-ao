@@ -175,13 +175,13 @@
     <string name="mode_always_body">The accessibility service stays enabled and filters events in code. No special permissions, but sensitive apps force it to turn itself off.</string>
     <string name="mode_ondemand_title">Only when the Camera opens</string>
     <string name="mode_ondemand_body">The service stays off and switches itself on the moment Pixel Camera comes to the front, then off again when you leave. Banks never see it running, so there is nothing to turn off for them.</string>
-    <string name="mode_ondemand_locked">Needs two special permissions: “Usage access” to notice the Camera opening, and local write access to switch its own service. Pair wireless ADB (or Shizuku) from the wireless ADB screen and the app grants them to itself, once.</string>
+    <string name="mode_ondemand_locked">Needs two special permissions: “Usage access” to notice the Camera opening, and local write access to switch its own service. With Shizuku running, or wireless ADB paired, the app grants them to itself, once.</string>
     <string name="mode_ondemand_ready">Ready: usage access and local write access are granted.</string>
     <string name="mode_ondemand_missing_usage">Missing “Usage access”.</string>
     <string name="mode_ondemand_missing_secure">Missing local write access (WRITE_SECURE_SETTINGS).</string>
     <string name="mode_grant_now">Grant the permissions now</string>
     <string name="mode_granting">Granting…</string>
-    <string name="mode_grant_failed">Could not grant them. Turn on “Wireless debugging” and pair the device in the wireless ADB screen, then try again.</string>
+    <string name="mode_grant_failed">Could not grant them. Start Shizuku and allow Video Boost when it asks, or turn on “Wireless debugging” and pair the device in the wireless ADB screen, then try again.</string>
     <string name="mode_linger_title">Stay on after leaving the Camera</string>
     <string name="mode_linger_value">%1$d s</string>
     <string name="mode_linger_immediate">Right away</string>

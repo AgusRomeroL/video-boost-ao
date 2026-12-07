@@ -223,6 +223,11 @@ through wireless ADB or Shizuku (see the full-auto sections below):
 - **`WRITE_SECURE_SETTINGS`**: to switch its own accessibility service on and
   off locally, with no ADB connection open at runtime.
 
+To grant them, open **How it turns on**, pick this mode and tap **Grant the
+permissions now**. If Shizuku is running, the app asks for Shizuku's permission
+(no prompt if you already allowed it) and grants both through it. Otherwise it
+uses wireless ADB, which has to be paired first.
+
 If either one is missing, the app says so and keeps running in always-on mode
 until you grant them; it never silently does nothing.
 
