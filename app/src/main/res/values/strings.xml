@@ -193,7 +193,7 @@
     <string name="camera_mode_video_title">Video</string>
     <string name="camera_mode_video_desc">The regular video mode. Once per Camera session.</string>
     <string name="camera_mode_magic_title">Magic Capture</string>
-    <string name="camera_mode_magic_desc">Pixel 11 Pro and later. Pixel Camera turns this one off every time you use the mode, so it is switched back on each time you enter it.</string>
+    <string name="camera_mode_magic_desc">Pixel 11 Pro and later. Once per Camera session, the first time you enter the mode.</string>
 
     <!-- On-demand status -->
     <string name="status_ondemand_title">On demand</string>

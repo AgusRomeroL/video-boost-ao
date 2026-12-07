@@ -193,7 +193,7 @@
     <string name="camera_mode_video_title">Video</string>
     <string name="camera_mode_video_desc">El modo de video de siempre. Una vez por sesión de Cámara.</string>
     <string name="camera_mode_magic_title">Captura mágica</string>
-    <string name="camera_mode_magic_desc">Pixel 11 Pro en adelante. Pixel Camera lo apaga cada vez que usás el modo, así que se vuelve a encender cada vez que entrás.</string>
+    <string name="camera_mode_magic_desc">Pixel 11 Pro en adelante. Una vez por sesión de Cámara, la primera vez que entrás al modo.</string>
 
     <!-- Estado del modo bajo demanda -->
     <string name="status_ondemand_title">Bajo demanda</string>
