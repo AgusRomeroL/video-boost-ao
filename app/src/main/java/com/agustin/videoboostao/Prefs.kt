@@ -30,6 +30,8 @@ object Prefs {
     private const val KEY_NOTIF_REENABLED = "notif_reenabled"
     private const val KEY_NOTIF_ACTIVATED = "notif_activated"
     private const val KEY_NOTIF_SILENCE_ALL = "notif_silence_all"
+    private const val KEY_BOOST_VIDEO = "boost_in_video"
+    private const val KEY_BOOST_MAGIC_CAPTURE = "boost_in_magic_capture"
 
     /** Tope del deslizador de la UI y del acumulado de esperas. */
     const val MAX_REENABLE_DELAY_MIN = 10
@@ -181,6 +183,28 @@ object Prefs {
         prefs(context).edit()
             .putInt(KEY_REENABLE_DELAY_MIN, minutes.coerceIn(0, MAX_REENABLE_DELAY_MIN))
             .apply()
+    }
+
+    // --- Modos de cámara ---
+    //
+    // En qué modos de Pixel Camera se enciende Video Boost. Video es el de
+    // siempre; Magic Capture lo trae la serie Pixel 11 (en los Pro, con su
+    // propio interruptor de Video Boost que también se apaga solo). Los dos
+    // encendidos por defecto: en un teléfono sin Magic Capture el segundo no
+    // tiene ningún efecto.
+
+    fun boostInVideo(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_BOOST_VIDEO, true)
+
+    fun setBoostInVideo(context: Context, value: Boolean) {
+        prefs(context).edit().putBoolean(KEY_BOOST_VIDEO, value).apply()
+    }
+
+    fun boostInMagicCapture(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_BOOST_MAGIC_CAPTURE, true)
+
+    fun setBoostInMagicCapture(context: Context, value: Boolean) {
+        prefs(context).edit().putBoolean(KEY_BOOST_MAGIC_CAPTURE, value).apply()
     }
 
     // --- Modo de activación ---

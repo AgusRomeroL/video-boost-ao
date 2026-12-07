@@ -5,6 +5,8 @@ package com.agustin.videoboostao
  * base.apk del dispositivo (v10.4.117) con `aapt2 dump resources`:
  * - string/sapphire_label  -> fila "Video Boost" del panel de ajustes
  * - string/mode_video      -> chip "Video" del carrusel de modos
+ * - string/comice + comice_name -> chip "Magic Capture" (Pixel 11+),
+ *   este mapa sacado de la v11.0.073 con tools/gen-labels.ps1
  * NO editar a mano: regenerar con scratchpad/gen-labels.ps1 tras cada
  * Feature Drop que cambie las cadenas.
  *
@@ -245,6 +247,83 @@ object CameraLabels {
         "zu" to listOf("I-Video Boost ivaliwe"),
     )
 
+    val MAGIC_CAPTURE_MODE_BY_LANG: Map<String, List<String>> = mapOf(
+        "af" to listOf("Towervasvang"),
+        "am" to listOf("አስማታዊ ቀረጻ"),
+        "ar" to listOf("الالتقاط السحري"),
+        "as" to listOf("মেজিক কেপচাৰ"),
+        "az" to listOf("Sehrli Çəkiliş"),
+        "be" to listOf("Магічны здымак"),
+        "bg" to listOf("Магически кадър"),
+        "bn" to listOf("ম্যাজিক ক্যাপচার"),
+        "bs" to listOf("Magično snimanje"),
+        "ca" to listOf("Captura màgica"),
+        "cs" to listOf("Kouzelné zachycení"),
+        "da" to listOf("Magisk optagelse"),
+        "de" to listOf("Magische Aufnahme"),
+        "el" to listOf("Μαγική λήψη"),
+        "en" to listOf("Magic Capture"),
+        "es" to listOf("Captura mágica"),
+        "et" to listOf("Maagiline võte"),
+        "eu" to listOf("Argazki magikoak"),
+        "fa" to listOf("ضبط جادویی"),
+        "fi" to listOf("Magic Capture"),
+        "fr" to listOf("Magic Capture", "Prise magique", "Capture magique"),
+        "gl" to listOf("Captura máxica"),
+        "gu" to listOf("મૅજિક કૅપ્ચર"),
+        "hi" to listOf("मैजिक कैप्चर"),
+        "hr" to listOf("Čarobno snimanje"),
+        "hu" to listOf("Mágikus rögzítés"),
+        "hy" to listOf("Կախարդական լուսանկարում"),
+        "in" to listOf("Pengambilan Gambar Ajaib"),
+        "is" to listOf("Töfraupptaka"),
+        "it" to listOf("Magic Capture"),
+        "iw" to listOf("צילום קסם"),
+        "ja" to listOf("マジック キャプチャー"),
+        "ka" to listOf("ჯადოსნური აღბეჭდვა"),
+        "kk" to listOf("Сиқырлы түсірілім"),
+        "km" to listOf("ការថតបែបវេទមន្ត"),
+        "kn" to listOf("ಮ್ಯಾಜಿಕ್ ಕ್ಯಾಪ್ಚರ್"),
+        "ko" to listOf("매직 캡처"),
+        "ky" to listOf("Сыйкырдуу тартуу"),
+        "lo" to listOf("ການຖ່າຍຮູບອັດສະລິຍະ"),
+        "lt" to listOf("Magiškasis fiksavimas"),
+        "lv" to listOf("Maģiskais uzņēmums"),
+        "mk" to listOf("Волшебно снимање"),
+        "ml" to listOf("മാജിക് ക്യാപ്‌ചർ"),
+        "mn" to listOf("Шидэт зураг авах горим"),
+        "mr" to listOf("मॅजिक कॅप्चर"),
+        "ms" to listOf("Tangkapan Ajaib"),
+        "my" to listOf("မှော်ဆန်ဆန် ရိုက်ကူးခြင်း"),
+        "nb" to listOf("Magiske bilder"),
+        "ne" to listOf("म्याजिक क्याप्चर"),
+        "nl" to listOf("Magische opname"),
+        "or" to listOf("ମେଜିକ କେପଚର"),
+        "pa" to listOf("Magic Capture"),
+        "pl" to listOf("Magiczne ujęcie"),
+        "pt" to listOf("Magic Capture", "Captura mágica"),
+        "ro" to listOf("Fotografie magică"),
+        "ru" to listOf("Волшебный кадр"),
+        "si" to listOf("මැජික් ග්‍රහණය"),
+        "sk" to listOf("Kúzelná snímka"),
+        "sl" to listOf("Magični posnetek"),
+        "sq" to listOf("Magic Capture"),
+        "sr" to listOf("Магични снимак", "Magični snimak"),
+        "sv" to listOf("Magiskt ögonblick"),
+        "sw" to listOf("Magic Capture"),
+        "ta" to listOf("மேஜிக் கேப்ச்சர்"),
+        "te" to listOf("మ్యాజిక్ క్యాప్చర్"),
+        "th" to listOf("Magic Capture"),
+        "tl" to listOf("Magic Capture"),
+        "tr" to listOf("Sihirli Çekim"),
+        "uk" to listOf("Чарівна зйомка"),
+        "ur" to listOf("میجک کیپچر"),
+        "uz" to listOf("Sehrli suratga olish"),
+        "vi" to listOf("Chụp ảnh thần kỳ"),
+        "zh" to listOf("Magic Capture", "魔法抓拍", "一鍵抓拍"),
+        "zu" to listOf("Magic Capture"),
+    )
+
     /** Alias de codigos modernos -> legacy usados por Locale.getLanguage(). */
     private val LANG_ALIASES = mapOf("id" to "in", "he" to "iw", "fil" to "tl", "no" to "nb")
 
@@ -270,6 +349,14 @@ object CameraLabels {
     fun videoBoostOnDescs(lang: String): List<String> {
         val own = VIDEO_BOOST_ON_BY_LANG[normalize(lang)] ?: emptyList()
         val en = VIDEO_BOOST_ON_BY_LANG.getValue("en")
+        return (own + en).distinct()
+    }
+
+    /** Candidatos para el chip de modo Magic Capture: idioma del sistema +
+     *  fallback en ingles. Vacio si el APK de origen no tenia el modo. */
+    fun magicCaptureModeLabels(lang: String): List<String> {
+        val own = MAGIC_CAPTURE_MODE_BY_LANG[normalize(lang)] ?: emptyList()
+        val en = MAGIC_CAPTURE_MODE_BY_LANG["en"] ?: emptyList()
         return (own + en).distinct()
     }
 }

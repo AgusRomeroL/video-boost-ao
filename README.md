@@ -119,6 +119,10 @@ no need to disable accessibility.
 
 - Re-enables Video Boost on every camera session, the thing Pixel Camera
   refuses to remember.
+- **Magic Capture** (Pixel 11 Pro series): that mode has its own Video Boost
+  switch, which Pixel Camera turns off every time you use the mode, so the app
+  turns it on each time you enter Magic Capture. Under **How it turns on** you
+  can choose Video, Magic Capture or both.
 - **Two activation modes**: always on (works on any Pixel Pro, no special
   permissions) or **only when the Camera opens**, which keeps the accessibility
   service switched off the rest of the time. See
@@ -472,8 +476,10 @@ Pixel Camera Feature Drops can change texts, ids or view hierarchy.
   ```
 
   Relevant resources: `string/sapphire_label` (row label), `string/mode_video`
-  (mode chip), `string/sapphire_on_desc` (on-button content description).
-  "Sapphire" is Video Boost's internal codename.
+  (mode chip), `string/sapphire_on_desc` (on-button content description),
+  `string/comice` and `string/comice_name` (Magic Capture mode chip).
+  "Sapphire" is Video Boost's internal codename and "Comice" is Magic
+  Capture's.
 
 Debug logs: `adb logcat -s VideoBoostAO`
 

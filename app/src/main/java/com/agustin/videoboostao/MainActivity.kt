@@ -1060,6 +1060,63 @@ private fun ModeScreen(onBack: () -> Unit, onOpenAdvanced: () -> Unit) {
                 }
             }
         }
+
+        CameraModesCard()
+    }
+}
+
+/**
+ * En qué modos de Pixel Camera se enciende Video Boost: Video y Magic Capture
+ * (Pixel 11 Pro en adelante). Al menos uno queda encendido; para no activar
+ * nada está el interruptor de pausa de la pantalla principal.
+ */
+@Composable
+private fun CameraModesCard() {
+    val context = LocalContext.current
+    var video by remember { mutableStateOf(Prefs.boostInVideo(context)) }
+    var magic by remember { mutableStateOf(Prefs.boostInMagicCapture(context)) }
+
+    Card(
+        shape = MaterialTheme.shapes.extraLarge,
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        ),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(modifier = Modifier.padding(20.dp)) {
+            Text(
+                text = stringResource(R.string.camera_modes_title),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+            )
+            Text(
+                text = stringResource(R.string.camera_modes_body),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            NotifRow(
+                title = stringResource(R.string.camera_mode_video_title),
+                desc = stringResource(R.string.camera_mode_video_desc),
+                checked = video,
+                onCheckedChange = { want ->
+                    if (want || magic) {
+                        video = want
+                        Prefs.setBoostInVideo(context, want)
+                    }
+                },
+            )
+            NotifRow(
+                title = stringResource(R.string.camera_mode_magic_title),
+                desc = stringResource(R.string.camera_mode_magic_desc),
+                checked = magic,
+                onCheckedChange = { want ->
+                    if (want || video) {
+                        magic = want
+                        Prefs.setBoostInMagicCapture(context, want)
+                    }
+                },
+            )
+        }
     }
 }
 

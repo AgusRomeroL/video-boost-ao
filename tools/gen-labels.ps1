@@ -16,6 +16,9 @@ $lines   = Get-Content $dump -Encoding UTF8
 function Get-ResourceBlock($resourceName) {
     $i = ($lines | Select-String -Pattern ("resource 0x[0-9a-f]+ string/" + $resourceName + "$")).LineNumber
     $entries = @{}
+    # Cadena ausente (p. ej. 'comice' en un APK anterior a Pixel Camera 11):
+    # mapa vacio en vez de recorrer el dump desde el principio.
+    if (-not $i) { return $entries }
     for ($j = $i; $j -lt $lines.Count; $j++) {
         $line = $lines[$j].Trim()
         if ($line -match '^resource 0x' -and $j -gt $i) { break }
@@ -38,6 +41,18 @@ $boost = Get-ResourceBlock 'sapphire_label'
 $mode  = Get-ResourceBlock 'mode_video'
 $on    = Get-ResourceBlock 'sapphire_on_desc'
 
+# Chip del modo Magic Capture (nombre interno "comice", Pixel 11 en adelante).
+# Hay dos cadenas con ese nombre y en frances difieren ("Magic Capture" /
+# "Capture magique"): van las dos como candidatos.
+$magic     = Get-ResourceBlock 'comice'
+$magicName = Get-ResourceBlock 'comice_name'
+foreach ($lang in $magicName.Keys) {
+    if (-not $magic.ContainsKey($lang)) { $magic[$lang] = New-Object System.Collections.ArrayList }
+    foreach ($v in $magicName[$lang]) {
+        if (-not $magic[$lang].Contains($v)) { [void]$magic[$lang].Add($v) }
+    }
+}
+
 function Emit-Map($name, $entries) {
     $sb = New-Object System.Text.StringBuilder
     [void]$sb.AppendLine("    val ${name}: Map<String, List<String>> = mapOf(")
@@ -58,6 +73,7 @@ package com.agustin.videoboostao
  * - string/sapphire_label   -> fila "Video Boost" del panel de ajustes
  * - string/mode_video       -> chip "Video" del carrusel de modos
  * - string/sapphire_on_desc -> contentDescription del boton "on"
+ * - string/comice + comice_name -> chip "Magic Capture" (Pixel 11+)
  * NO editar a mano: regenerar con tools/gen-labels.ps1 tras cada Feature
  * Drop que cambie las cadenas.
  *
@@ -99,11 +115,19 @@ $footer = @'
         val en = VIDEO_BOOST_ON_BY_LANG.getValue("en")
         return (own + en).distinct()
     }
+
+    /** Candidatos para el chip de modo Magic Capture: idioma del sistema +
+     *  fallback en ingles. Vacio si el APK de origen no tenia el modo. */
+    fun magicCaptureModeLabels(lang: String): List<String> {
+        val own = MAGIC_CAPTURE_MODE_BY_LANG[normalize(lang)] ?: emptyList()
+        val en = MAGIC_CAPTURE_MODE_BY_LANG["en"] ?: emptyList()
+        return (own + en).distinct()
+    }
 }
 '@
 
-$body = (Emit-Map 'VIDEO_BOOST_BY_LANG' $boost) + "`r`n" + (Emit-Map 'VIDEO_MODE_BY_LANG' $mode) + "`r`n" + (Emit-Map 'VIDEO_BOOST_ON_BY_LANG' $on)
+$body = (Emit-Map 'VIDEO_BOOST_BY_LANG' $boost) + "`r`n" + (Emit-Map 'VIDEO_MODE_BY_LANG' $mode) + "`r`n" + (Emit-Map 'VIDEO_BOOST_ON_BY_LANG' $on) + "`r`n" + (Emit-Map 'MAGIC_CAPTURE_MODE_BY_LANG' $magic)
 $content = $header + $body + $footer
 [System.IO.File]::WriteAllText($outFile, $content, (New-Object System.Text.UTF8Encoding($false)))
-"Idiomas Video Boost: $($boost.Keys.Count) | mode Video: $($mode.Keys.Count) | on-desc: $($on.Keys.Count)"
+"Idiomas Video Boost: $($boost.Keys.Count) | mode Video: $($mode.Keys.Count) | on-desc: $($on.Keys.Count) | Magic Capture: $($magic.Keys.Count)"
 "Escrito: $outFile"

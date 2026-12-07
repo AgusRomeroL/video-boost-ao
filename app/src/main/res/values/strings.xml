@@ -187,6 +187,14 @@
     <string name="mode_linger_immediate">Right away</string>
     <string name="mode_linger_hint">Grace period so hopping out to the gallery and back does not switch the service off and on again. A sensitive app in the foreground cuts it short and switches off at once.</string>
 
+    <!-- Camera modes -->
+    <string name="camera_modes_title">Camera modes</string>
+    <string name="camera_modes_body">Where Video Boost gets turned on. At least one stays on; to stop it everywhere, pause it on the main screen.</string>
+    <string name="camera_mode_video_title">Video</string>
+    <string name="camera_mode_video_desc">The regular video mode. Once per Camera session.</string>
+    <string name="camera_mode_magic_title">Magic Capture</string>
+    <string name="camera_mode_magic_desc">Pixel 11 Pro and later. Pixel Camera turns this one off every time you use the mode, so it is switched back on each time you enter it.</string>
+
     <!-- On-demand status -->
     <string name="status_ondemand_title">On demand</string>
     <string name="status_ondemand_body">The service is off right now. It turns on by itself while the Camera is open and off again when you leave.</string>

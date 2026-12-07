@@ -21,6 +21,12 @@ import android.view.accessibility.AccessibilityNodeInfo
  * ajustes está colapsado, abrirlo con el botón `options_entry_button` →
  * localizar la fila "Video Boost" → si el botón "on" no está ya
  * seleccionado, tocarlo → verificar → cerrar el panel.
+ *
+ * Magic Capture (Pixel 11 Pro en adelante) tiene su propio Video Boost, que
+ * Pixel Camera apaga cada vez que se usa el modo. Se resuelve con la misma
+ * secuencia en cada entrada al modo; Video sigue siendo una vez por sesión.
+ * Cada modo se puede desactivar en la app ([Prefs.boostInVideo],
+ * [Prefs.boostInMagicCapture]).
  */
 class VideoBoostService : AccessibilityService() {
 
@@ -44,6 +50,11 @@ class VideoBoostService : AccessibilityService() {
          *  de SystemUI con la cámara aún visible; resetear ahí re-dispara la
          *  activación en bucle. */
         private const val RESET_CONFIRM_MS = 600L
+
+        /** Cadencia para mirar el modo una vez resuelto el actual: solo hace
+         *  falta para notar la entrada a Magic Capture, y la cámara emite
+         *  eventos sin parar mientras graba. */
+        private const val MODE_WATCH_MS = 1000L
 
         /** Instancia viva del servicio, para que la UI pueda deshabilitarlo
          *  (una app solo puede apagar su propio servicio con `disableSelf`). */
@@ -81,8 +92,26 @@ class VideoBoostService : AccessibilityService() {
     private val attemptRunnable = Runnable { attemptActivation() }
     private val resetCheckRunnable = Runnable { confirmCameraGone() }
 
-    /** Ya se activó (o verificó activo) en esta sesión de cámara. */
-    private var handledThisSession = false
+    /** Modo de Pixel Camera según el carrusel. [UNKNOWN] = no hay chip
+     *  seleccionado legible (p. ej. un panel lo tapa), que NO es lo mismo que
+     *  haber cambiado de modo. */
+    private enum class CameraMode { VIDEO, MAGIC_CAPTURE, OTHER, UNKNOWN }
+
+    /** Video ya resuelto en esta sesión de cámara (activado, ya activo o
+     *  desistido). Una vez por sesión, como siempre. */
+    private var videoHandled = false
+
+    /** Magic Capture resuelto desde que se entró al modo. A diferencia de Video
+     *  se rearma al salir del modo: Pixel Camera apaga ese Video Boost cada vez
+     *  que se usa Magic Capture. */
+    private var magicHandled = false
+
+    /** Se desistió en Magic Capture en esta sesión: no reintentar en cada
+     *  entrada al modo, que abriría el panel una y otra vez para nada. */
+    private var magicGaveUp = false
+
+    /** Modo al que corresponden [attempts] y [entryClicks]. */
+    private var currentMode: CameraMode? = null
 
     /** El panel de Video Settings lo abrimos nosotros (para cerrarlo después). */
     private var panelOpenedByUs = false
@@ -140,7 +169,7 @@ class VideoBoostService : AccessibilityService() {
         // ni toca nada fuera de Pixel Camera.
         if (pkg != Selectors.CAMERA_PACKAGE) {
             if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED &&
-                (handledThisSession || attempts > 0) &&
+                (videoHandled || magicHandled || magicGaveUp || attempts > 0) &&
                 !handler.hasCallbacks(resetCheckRunnable)
             ) {
                 handler.postDelayed(resetCheckRunnable, RESET_CONFIRM_MS)
@@ -151,14 +180,28 @@ class VideoBoostService : AccessibilityService() {
         // Actividad de la cámara: cancelar cualquier reset pendiente.
         handler.removeCallbacks(resetCheckRunnable)
 
-        if (handledThisSession) return
+        if (sessionDone()) return
 
         // Throttle (no debounce): la ráfaga de eventos durante la carga del
         // visor no pospone el intento: el primero corre a los 150 ms del
-        // primer evento y de ahí se sondea a ritmo fijo.
+        // primer evento y de ahí se sondea a ritmo fijo. Con un modo ya
+        // resuelto solo queda notar la entrada a Magic Capture: a ritmo lento.
         if (!handler.hasCallbacks(attemptRunnable)) {
-            handler.postDelayed(attemptRunnable, ATTEMPT_DELAY_MS)
+            val delay = if (videoHandled || magicHandled) MODE_WATCH_MS else ATTEMPT_DELAY_MS
+            handler.postDelayed(attemptRunnable, delay)
         }
+    }
+
+    /**
+     * Nada más que hacer hasta que la cámara deje el primer plano. Con Magic
+     * Capture activado no llega nunca (salvo desistir): hay que seguir mirando
+     * el modo para rearmarlo en cada entrada. Con Magic Capture apagado es
+     * exactamente el comportamiento de siempre: una vez por sesión.
+     */
+    private fun sessionDone(): Boolean {
+        val videoDone = videoHandled || !Prefs.boostInVideo(this)
+        val magicDone = magicGaveUp || !Prefs.boostInMagicCapture(this)
+        return videoDone && magicDone
     }
 
     /** Solo resetea si la cámara realmente dejó el primer plano. */
@@ -170,30 +213,56 @@ class VideoBoostService : AccessibilityService() {
     }
 
     private fun resetSession() {
-        handledThisSession = false
+        videoHandled = false
+        magicHandled = false
+        magicGaveUp = false
+        currentMode = null
         panelOpenedByUs = false
-        lastEntryClickMs = 0L
-        entryClicks = 0
-        attempts = 0
+        resetCounters()
         handler.removeCallbacks(attemptRunnable)
     }
 
+    private fun resetCounters() {
+        lastEntryClickMs = 0L
+        entryClicks = 0
+        attempts = 0
+    }
+
     private fun attemptActivation() {
-        if (handledThisSession) return
-        if (attempts >= MAX_ATTEMPTS) {
-            Log.w(TAG, "Agotados $MAX_ATTEMPTS intentos sin encontrar los nodos; desisto esta sesión")
-            handledThisSession = true
-            return
-        }
+        if (sessionDone()) return
 
         val root = rootInActiveWindow
         if (root == null || root.packageName?.toString() != Selectors.CAMERA_PACKAGE) {
             return
         }
 
-        if (!isInVideoMode(root)) {
-            // Modo foto/retrato: no actuar ni reintentar. El próximo evento
-            // de la cámara (p. ej. cambio a modo video) re-dispara el chequeo.
+        val read = readMode(root)
+        // Salir de Magic Capture lo rearma. Solo con otro modo LEÍDO: un panel
+        // puede tapar el carrusel (UNKNOWN) sin que el usuario cambie de modo.
+        if (read == CameraMode.VIDEO || read == CameraMode.OTHER) magicHandled = false
+        // Con nuestro panel abierto el carrusel puede quedar tapado: seguir con
+        // el modo que se estaba resolviendo.
+        val mode = if (read == CameraMode.UNKNOWN && panelOpenedByUs) currentMode else read
+
+        val pending = when (mode) {
+            CameraMode.VIDEO -> !videoHandled && Prefs.boostInVideo(this)
+            CameraMode.MAGIC_CAPTURE ->
+                !magicHandled && !magicGaveUp && Prefs.boostInMagicCapture(this)
+            else -> false
+        }
+        if (!pending) {
+            // Modo foto/retrato, o ya resuelto: no actuar ni reintentar. El
+            // próximo evento de la cámara (p. ej. cambio de modo) re-dispara
+            // el chequeo.
+            return
+        }
+        if (mode != currentMode) {
+            currentMode = mode
+            resetCounters()
+        }
+        if (attempts >= MAX_ATTEMPTS) {
+            Log.w(TAG, "Agotados $MAX_ATTEMPTS intentos sin encontrar los nodos ($mode); desisto esta sesión")
+            giveUp()
             return
         }
         attempts++
@@ -216,8 +285,8 @@ class VideoBoostService : AccessibilityService() {
                 return
             }
             if (entryClicks >= MAX_ENTRY_CLICKS) {
-                Log.w(TAG, "El panel no expone Video Boost tras $entryClicks aperturas; desisto esta sesión")
-                handledThisSession = true
+                Log.w(TAG, "El panel no expone Video Boost tras $entryClicks aperturas ($currentMode); desisto esta sesión")
+                giveUp()
                 return
             }
             Log.d(TAG, "Abriendo panel Video Settings (intento $attempts)")
@@ -241,13 +310,13 @@ class VideoBoostService : AccessibilityService() {
     }
 
     private fun ensureSelected(onButton: AccessibilityNodeInfo) {
-        if (onButton.isSelected) {
-            Log.i(TAG, "Video Boost ya estaba activo")
-            finishSession()
+        if (isOn(onButton)) {
+            Log.i(TAG, "Video Boost ya estaba activo ($currentMode)")
+            finishMode()
             return
         }
 
-        Log.i(TAG, "Activando Video Boost")
+        Log.i(TAG, "Activando Video Boost ($currentMode)")
         if (onButton.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
             handler.postDelayed({ verifyAndClose() }, PANEL_SETTLE_MS)
         } else {
@@ -256,23 +325,23 @@ class VideoBoostService : AccessibilityService() {
     }
 
     private fun verifyAndClose() {
-        val root = rootInActiveWindow ?: run { finishSession(); return }
+        val root = rootInActiveWindow ?: run { finishMode(); return }
         val onButton = findVideoBoostOnButton(root)
-        if (onButton != null && !onButton.isSelected) {
+        if (onButton != null && !isOn(onButton)) {
             Log.w(TAG, "El botón 'on' sigue sin seleccionar tras el click; reintento")
             retry()
             return
         }
-        Log.i(TAG, "Video Boost activado y verificado")
+        Log.i(TAG, "Video Boost activado y verificado ($currentMode)")
         // Confirmación opcional (apagada por defecto). Va acá y no en el camino
         // de "ya estaba activo": avisar de algo que no hicimos sería ruido.
         Notifications.showActivated(this)
-        finishSession()
+        finishMode()
     }
 
-    private fun finishSession() {
-        handledThisSession = true
-        handler.removeCallbacks(attemptRunnable)
+    /** Marca resuelto el modo en curso y deja el visor como estaba. */
+    private fun finishMode() {
+        markHandled()
         if (panelOpenedByUs) {
             // Dejar el visor limpio como lo encontró el usuario.
             handler.postDelayed({ performGlobalAction(GLOBAL_ACTION_BACK) }, 100L)
@@ -280,22 +349,64 @@ class VideoBoostService : AccessibilityService() {
         }
     }
 
+    /**
+     * Desistir del modo en curso. Sin BACK, igual que antes: acá no se sabe si
+     * el panel quedó abierto, y un BACK sin panel saca al usuario de la cámara.
+     * En Magic Capture además no se reintenta en las próximas entradas al modo.
+     */
+    private fun giveUp() {
+        if (currentMode == CameraMode.MAGIC_CAPTURE) magicGaveUp = true
+        markHandled()
+        panelOpenedByUs = false
+    }
+
+    private fun markHandled() {
+        when (currentMode) {
+            CameraMode.VIDEO -> videoHandled = true
+            CameraMode.MAGIC_CAPTURE -> magicHandled = true
+            else -> Unit
+        }
+        currentMode = null
+        resetCounters()
+        handler.removeCallbacks(attemptRunnable)
+    }
+
+    /** Estado del control. El segmentado de Video lo expone con isSelected;
+     *  isChecked cubre un interruptor, por si el panel de Magic Capture usara
+     *  uno (no verificado en un Pixel 11). `isChecked` está deprecado en API
+     *  36, pero su reemplazo no existe en minSdk 33. */
+    @Suppress("DEPRECATION")
+    private fun isOn(node: AccessibilityNodeInfo): Boolean =
+        node.isSelected || (node.isCheckable && node.isChecked)
+
     // ---------- Búsqueda de nodos ----------
 
     /** Idioma actual del sistema (el mismo con el que Pixel Camera se renderiza). */
     private fun systemLanguage(): String =
         resources.configuration.locales[0]?.language ?: "en"
 
-    private fun isInVideoMode(root: AccessibilityNodeInfo): Boolean {
-        val chips = root.findAccessibilityNodeInfosByViewId(Selectors.MODE_CHIP_TEXT_ID) ?: return false
-        val labels = CameraLabels.videoModeLabels(systemLanguage())
-        return chips.any { chip ->
-            chip.isSelected && labels.any { label ->
-                chip.text?.toString()?.equals(label, ignoreCase = true) == true ||
-                    chip.contentDescription?.toString()?.equals(label, ignoreCase = true) == true
-            }
+    /** Modo seleccionado en el carrusel. Magic Capture usa el mismo
+     *  `mode_chip_text` que Video según los recursos de Pixel Camera 11; el
+     *  árbol real en un Pixel 11 no está verificado. */
+    private fun readMode(root: AccessibilityNodeInfo): CameraMode {
+        val selected = root.findAccessibilityNodeInfosByViewId(Selectors.MODE_CHIP_TEXT_ID)
+            ?.filter { it.isSelected }
+            .orEmpty()
+        if (selected.isEmpty()) return CameraMode.UNKNOWN
+        val lang = systemLanguage()
+        return when {
+            selected.any { matches(it, CameraLabels.videoModeLabels(lang)) } -> CameraMode.VIDEO
+            selected.any { matches(it, CameraLabels.magicCaptureModeLabels(lang)) } ->
+                CameraMode.MAGIC_CAPTURE
+            else -> CameraMode.OTHER
         }
     }
+
+    private fun matches(chip: AccessibilityNodeInfo, labels: List<String>): Boolean =
+        labels.any { label ->
+            chip.text?.toString()?.equals(label, ignoreCase = true) == true ||
+                chip.contentDescription?.toString()?.equals(label, ignoreCase = true) == true
+        }
 
     /**
      * Encuentra el ImageButton "on" de la fila Video Boost.
@@ -335,7 +446,8 @@ class VideoBoostService : AccessibilityService() {
         val row = label.parent ?: label
         val buttons = mutableListOf<AccessibilityNodeInfo>()
         collectClickableImageButtons(row, buttons, depth = 0)
-        if (buttons.isEmpty()) return null
+        // Sin segmentado: un interruptor en la misma fila (ver [isOn]).
+        if (buttons.isEmpty()) return findCheckable(row, depth = 0)
 
         val rtl = resources.configuration.layoutDirection == android.view.View.LAYOUT_DIRECTION_RTL
         return if (rtl) buttons.minByOrNull { boundsOf(it).left }
@@ -355,6 +467,16 @@ class VideoBoostService : AccessibilityService() {
             val child = node.getChild(i) ?: continue
             collectClickableImageButtons(child, out, depth + 1)
         }
+    }
+
+    private fun findCheckable(node: AccessibilityNodeInfo, depth: Int): AccessibilityNodeInfo? {
+        if (depth > 4) return null
+        if (node.isCheckable && node.isClickable) return node
+        for (i in 0 until node.childCount) {
+            val child = node.getChild(i) ?: continue
+            findCheckable(child, depth + 1)?.let { return it }
+        }
+        return null
     }
 
     private fun boundsOf(node: AccessibilityNodeInfo): Rect {
