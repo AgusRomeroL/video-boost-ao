@@ -122,7 +122,9 @@ no need to disable accessibility.
 - **Magic Capture** (Pixel 11 Pro series): that mode has its own Video Boost
   switch, which Pixel Camera also turns off between camera sessions, so the
   app turns it on the first time you enter Magic Capture in each session.
-  Under **How it turns on** you can choose Video, Magic Capture or both.
+  Under **How it turns on** you can choose Video, Magic Capture or both. That
+  choice shows up once the app has seen the Magic Capture tab in Pixel Camera,
+  so open the Camera once first; on phones without the mode it never appears.
 - **Two activation modes**: always on (works on any Pixel Pro, no special
   permissions) or **only when the Camera opens**, which keeps the accessibility
   service switched off the rest of the time. See

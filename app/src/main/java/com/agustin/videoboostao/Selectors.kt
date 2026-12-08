@@ -28,12 +28,16 @@ object Selectors {
     const val MODE_CHIP_TEXT_ID = "$CAMERA_PACKAGE:id/mode_chip_text"
 
     /**
-     * Selector Foto / Video / Magic Capture de Pixel Camera 11 (Compose). Cada
-     * pestaña expone su etiqueta de prueba como resource-id y su estado con
-     * isChecked. Confirmado en un Pixel 11 Pro XL (Pixel Camera 11.3, dic-2026).
+     * Selector Foto / Video / Magic Capture de Pixel Camera 11 (Compose). Las
+     * pestañas Foto y Video exponen una etiqueta de prueba fija como
+     * resource-id, y todas su estado con isChecked. Confirmado en un Pixel 11
+     * Pro XL (Pixel Camera 11.3, dic-2026).
+     *
+     * La de Magic Capture no tiene etiqueta fija: su resource-id es el nombre
+     * visible del modo, que cambia con el idioma, así que se reconoce con
+     * [CameraLabels.magicCaptureModeLabels] y no con una constante de acá.
      */
     const val SUPERMODE_SWITCHER_ID = "$CAMERA_PACKAGE:id/supermode_switcher"
     const val PHOTO_SUPERMODE_TAG = "camera_supermode"
     const val VIDEO_SUPERMODE_TAG = "video_supermode"
-    const val MAGIC_CAPTURE_SUPERMODE_TAG = "Magic Capture"
 }

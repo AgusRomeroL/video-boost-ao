@@ -2,13 +2,14 @@ package com.agustin.videoboostao
 
 /**
  * Etiquetas localizadas de Pixel Camera, extraidas automaticamente del
- * base.apk del dispositivo (v10.4.117) con `aapt2 dump resources`:
- * - string/sapphire_label  -> fila "Video Boost" del panel de ajustes
- * - string/mode_video      -> chip "Video" del carrusel de modos
- * - string/comice + comice_name -> nombre del modo Magic Capture (Pixel 11+),
- *   este mapa sacado de la v11.0.073 con tools/gen-labels.ps1
- * NO editar a mano: regenerar con scratchpad/gen-labels.ps1 tras cada
- * Feature Drop que cambie las cadenas.
+ * base.apk del dispositivo con `aapt2 dump resources`:
+ * - string/sapphire_label   -> fila "Video Boost" del panel de ajustes
+ * - string/mode_video       -> chip "Video" del carrusel de modos
+ * - string/sapphire_on_desc -> contentDescription del boton "on"
+ * - string/comice + comice_name -> nombre del modo Magic Capture (Pixel 11+)
+ * NO editar a mano: regenerar con tools/gen-labels.ps1 tras cada Feature
+ * Drop que cambie las cadenas. El script suma: conserva los valores de
+ * versiones anteriores de Pixel Camera como candidatos, detras de los nuevos.
  *
  * Clave = codigo de idioma (legacy de java.util.Locale: "in", "iw"...).
  * Las variantes regionales se fusionan como candidatos del mismo idioma
@@ -166,7 +167,7 @@ object CameraLabels {
         "ur" to listOf("ویڈیو"),
         "uz" to listOf("Video"),
         "vi" to listOf("Video"),
-        "zh" to listOf("影片", "视频"),
+        "zh" to listOf("影片", "录像", "视频"),
         "zu" to listOf("Ividiyo"),
     )
 
@@ -258,7 +259,7 @@ object CameraLabels {
         "bn" to listOf("ম্যাজিক ক্যাপচার"),
         "bs" to listOf("Magično snimanje"),
         "ca" to listOf("Captura màgica"),
-        "cs" to listOf("Kouzelné zachycení"),
+        "cs" to listOf("Kouzelná momentka"),
         "da" to listOf("Magisk optagelse"),
         "de" to listOf("Magische Aufnahme"),
         "el" to listOf("Μαγική λήψη"),
@@ -345,7 +346,7 @@ object CameraLabels {
 
     /** contentDescription del boton "on" (sapphire_on_desc, p. ej. "Video
      *  Boost on"): identifica el boton correcto por significado, sin depender
-     *  de la posicion â€” imprescindible en layouts RTL donde el orden se invierte. */
+     *  de la posicion, imprescindible en layouts RTL donde el orden se invierte. */
     fun videoBoostOnDescs(lang: String): List<String> {
         val own = VIDEO_BOOST_ON_BY_LANG[normalize(lang)] ?: emptyList()
         val en = VIDEO_BOOST_ON_BY_LANG.getValue("en")

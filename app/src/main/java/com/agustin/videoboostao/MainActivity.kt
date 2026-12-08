@@ -1071,7 +1071,10 @@ private fun ModeScreen(onBack: () -> Unit, onOpenAdvanced: () -> Unit) {
             }
         }
 
-        CameraModesCard()
+        // Solo donde hay algo que elegir: hasta que el servicio vea la pestaña
+        // de Magic Capture en Pixel Camera, el único modo es Video y la
+        // tarjeta sería un interruptor sin efecto.
+        if (Prefs.magicCaptureSeen(context)) CameraModesCard()
     }
 }
 
@@ -1104,10 +1107,16 @@ private fun CameraModesCard() {
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            // Al menos uno queda encendido, y el que no se puede apagar se
+            // muestra deshabilitado: un interruptor que no se mueve al tocarlo
+            // se lee como roto. Deshabilitado solo el que es el ULTIMO
+            // encendido: si los dos llegaran apagados (la UI no lo permite,
+            // pero las prefs son un archivo), ambos se pueden encender.
             NotifRow(
                 title = stringResource(R.string.camera_mode_video_title),
                 desc = stringResource(R.string.camera_mode_video_desc),
                 checked = video,
+                enabled = magic || !video,
                 onCheckedChange = { want ->
                     if (want || magic) {
                         video = want
@@ -1119,6 +1128,7 @@ private fun CameraModesCard() {
                 title = stringResource(R.string.camera_mode_magic_title),
                 desc = stringResource(R.string.camera_mode_magic_desc),
                 checked = magic,
+                enabled = video || !magic,
                 onCheckedChange = { want ->
                     if (want || video) {
                         magic = want
@@ -2342,6 +2352,7 @@ private fun NotifRow(
     checked: Boolean?,
     onCheckedChange: (Boolean) -> Unit = {},
     channelId: String? = null,
+    enabled: Boolean = true,
 ) {
     val context = LocalContext.current
     Column(modifier = Modifier.padding(vertical = 8.dp)) {
@@ -2364,7 +2375,7 @@ private fun NotifRow(
             }
             if (checked != null) {
                 Spacer(Modifier.width(12.dp))
-                Switch(checked = checked, onCheckedChange = onCheckedChange)
+                Switch(checked = checked, onCheckedChange = onCheckedChange, enabled = enabled)
             }
         }
         if (channelId != null) {

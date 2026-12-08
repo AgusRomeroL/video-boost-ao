@@ -32,6 +32,7 @@ object Prefs {
     private const val KEY_NOTIF_SILENCE_ALL = "notif_silence_all"
     private const val KEY_BOOST_VIDEO = "boost_in_video"
     private const val KEY_BOOST_MAGIC_CAPTURE = "boost_in_magic_capture"
+    private const val KEY_MAGIC_CAPTURE_SEEN = "magic_capture_seen"
 
     /** Tope del deslizador de la UI y del acumulado de esperas. */
     const val MAX_REENABLE_DELAY_MIN = 10
@@ -205,6 +206,19 @@ object Prefs {
 
     fun setBoostInMagicCapture(context: Context, value: Boolean) {
         prefs(context).edit().putBoolean(KEY_BOOST_MAGIC_CAPTURE, value).apply()
+    }
+
+    /**
+     * El servicio vio la pestaña de Magic Capture en Pixel Camera alguna vez,
+     * así que este teléfono lo tiene. Es lo que decide si la tarjeta de modos
+     * se muestra: en un teléfono sin ese modo no hay nada que elegir.
+     */
+    fun magicCaptureSeen(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_MAGIC_CAPTURE_SEEN, false)
+
+    fun setMagicCaptureSeen(context: Context) {
+        if (magicCaptureSeen(context)) return
+        prefs(context).edit().putBoolean(KEY_MAGIC_CAPTURE_SEEN, true).apply()
     }
 
     // --- Modo de activación ---
