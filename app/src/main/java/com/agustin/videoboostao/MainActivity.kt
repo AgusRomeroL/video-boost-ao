@@ -1017,9 +1017,19 @@ private fun ModeScreen(onBack: () -> Unit, onOpenAdvanced: () -> Unit) {
                                         ok = InitialEnable.grantFullAutoPermissionsViaAdb(context)
                                     }
                                     granting = false
-                                    failed = !ok
                                     usageAccess = Capabilities.hasUsageAccess(context)
+                                    // El mismo predicado que usa el sync de
+                                    // abajo. Ya cuenta la escritura que la
+                                    // concesión acaba de comprobar, aunque
+                                    // checkSelfPermission siga un rato con el
+                                    // valor viejo tras el `pm grant` (ver
+                                    // [SecureSettings.writeConfirmed]).
                                     localSecure = Capabilities.canWriteSecureSettings(context)
+                                    // Del estado real, no de `ok`: con un
+                                    // permiso concedido y el otro no, `ok` es
+                                    // false y el mensaje mandaría a emparejar
+                                    // ADB cuando Shizuku funcionó.
+                                    failed = !(usageAccess && localSecure)
                                     adbPaired = AdbManager.isPaired(context)
                                     shizukuAvailable = ShizukuManager.isAvailable()
                                     CameraWatchService.sync(context)

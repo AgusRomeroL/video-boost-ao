@@ -3,6 +3,7 @@ package com.agustin.videoboostao
 import android.content.Context
 import android.util.Log
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
@@ -39,10 +40,26 @@ object InitialEnable {
      * Con los dos puestos, una sesión de app sensible no abre ADB ni una vez.
      */
     suspend fun grantFullAutoPermissionsViaAdb(context: Context): Boolean =
-        withConnection(context) {
-            // `and` y no `&&`: que fallar uno no se salte el otro.
-            grantUsageAccess(context) and grantSecureSettings(context)
-        } ?: false
+        uninterrupted {
+            withConnection(context) {
+                // `and` y no `&&`: que fallar uno no se salte el otro.
+                grantUsageAccess(context) and grantSecureSettings(context)
+            } ?: false
+        }
+
+    /**
+     * Corre una concesión hasta el final aunque cancelen a quien la pidió.
+     *
+     * La pide la UI, y su scope muere al salir de la pantalla o al rotar. El
+     * comando privilegiado y la marca de "esto lo concedimos nosotros"
+     * ([Prefs.setUsageAccessSelfGranted], [Prefs.setSecureSettingsSelfGranted])
+     * van separados por un sondeo con esperas: cancelar en el medio dejaba el
+     * permiso concedido y sin marcar, y un permiso sin marcar no se revoca
+     * nunca al apagar el full-auto. Todo lo de adentro tiene tope propio
+     * (timeout del bind, intentos contados), así que no puede colgarse.
+     */
+    private suspend fun <T> uninterrupted(block: suspend () -> T): T =
+        withContext(NonCancellable) { block() }
 
     /**
      * Lo mismo que [grantFullAutoPermissionsViaAdb] pero por Shizuku, que no
@@ -55,10 +72,12 @@ object InitialEnable {
      * Requiere el permiso de Shizuku ya concedido ([ShizukuManager.awaitPermission]).
      */
     suspend fun grantFullAutoPermissionsViaShizuku(context: Context): Boolean =
-        ShizukuManager.withShell(context) { shell ->
-            // `and` y no `&&`: que fallar uno no se salte el otro.
-            grantUsageAccessViaShell(context, shell) and grantSecureSettingsViaShell(context, shell)
-        } ?: false.also { Log.w(TAG, "Shizuku: sin permiso o el UserService no respondió") }
+        uninterrupted {
+            ShizukuManager.withShell(context) { shell ->
+                // `and` y no `&&`: que fallar uno no se salte el otro.
+                grantUsageAccessViaShell(context, shell) and grantSecureSettingsViaShell(context, shell)
+            } ?: false.also { Log.w(TAG, "Shizuku: sin permiso o el UserService no respondió") }
+        }
 
     /**
      * Se auto-concede "Acceso de uso". Con eso, el monitoreo de apps sensibles

@@ -106,6 +106,9 @@ object SecureSettings {
      * prefiere a [Capabilities.canWriteSecureSettings] justo después de un
      * `pm grant`, porque no depende de la caché de permisos del propio proceso,
      * que puede seguir devolviendo el valor viejo un rato.
+     *
+     * El resultado queda en [writeConfirmed], que es lo que mantiene de acuerdo
+     * a todos los que preguntan por [Capabilities.canWriteSecureSettings].
      */
     fun canWriteNow(context: Context): Boolean = try {
         val cr = context.contentResolver
@@ -113,8 +116,27 @@ object SecureSettings {
         // encender la accesibilidad por accidente.
         val value = Settings.Secure.getInt(cr, Settings.Secure.ACCESSIBILITY_ENABLED, 0)
         Settings.Secure.putInt(cr, Settings.Secure.ACCESSIBILITY_ENABLED, value)
+        writeConfirmed = true
         true
     } catch (_: Exception) {
+        writeConfirmed = false
         false
     }
+
+    /**
+     * La última sonda de [canWriteNow] en este proceso escribió de verdad.
+     *
+     * Existe para que haya UNA sola respuesta a "¿tenemos el permiso?". Justo
+     * después de un `pm grant`, `checkSelfPermission` puede seguir diciendo que
+     * no mientras la escritura ya funciona; si la tarjeta de la UI se fía de la
+     * sonda y [CameraWatchService.sync] del chequeo barato, la pantalla dice
+     * "listo" con el vigilante parado. [Capabilities.canWriteSecureSettings]
+     * acepta cualquiera de las dos señales, y así lo ven igual la UI, el
+     * vigilante y la reparación.
+     *
+     * Solo en memoria: muere con el proceso, y una sonda que falla la baja.
+     */
+    @Volatile
+    var writeConfirmed = false
+        private set
 }

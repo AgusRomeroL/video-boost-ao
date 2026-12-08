@@ -15,6 +15,9 @@
 # Shizuku carga el APK en un proceso con identidad shell (UID 2000) e instancia
 # esta clase por nombre. Desde el proceso de la app nadie la construye ni llama
 # a sus metodos, asi que sin este keep R8 la ve muerta entera.
+# Hace ademas un segundo trabajo: el servicio que usa BankWatchService no lleva
+# tag, y sin tag Shizuku lo registra bajo el NOMBRE de esta clase. Si R8 la
+# renombrara, esa clave cambiaria con cada build.
 -keep class com.agustin.videoboostao.UserService { *; }
 
 # El AIDL que expone ese servicio. onTransact solo lo invoca el framework de

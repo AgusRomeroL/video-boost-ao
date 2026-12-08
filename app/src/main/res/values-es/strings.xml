@@ -175,7 +175,7 @@
     <string name="mode_always_body">El servicio de accesibilidad queda encendido y filtra los eventos por código. No pide permisos especiales, pero las apps sensibles lo obligan a apagarse solo.</string>
     <string name="mode_ondemand_title">Solo al abrir la Cámara</string>
     <string name="mode_ondemand_body">El servicio está apagado y se enciende solo en cuanto Pixel Camera pasa al frente; al salir se vuelve a apagar. Ningún banco lo ve nunca corriendo, así que no hay nada que apagar por ellos.</string>
-    <string name="mode_ondemand_locked">Necesita dos permisos especiales: “Acceso de uso” para detectar que la Cámara se abre, y escritura local para encender y apagar su propio servicio. Con Shizuku en marcha, o el ADB inalámbrico emparejado, la app se los concede sola, una sola vez.</string>
+    <string name="mode_ondemand_locked">Necesita dos permisos especiales: “Acceso de uso” para detectar que la Cámara se abre, y escritura local para encender y apagar su propio servicio. Con Shizuku en marcha, o el ADB inalámbrico emparejado, la app se los concede sola, una sola vez. El emparejamiento se hace en la pantalla de ADB inalámbrico.</string>
     <string name="mode_ondemand_ready">Listo: acceso de uso y escritura local concedidos.</string>
     <string name="mode_ondemand_missing_usage">Falta el “Acceso de uso”.</string>
     <string name="mode_ondemand_missing_secure">Falta la escritura local (WRITE_SECURE_SETTINGS).</string>

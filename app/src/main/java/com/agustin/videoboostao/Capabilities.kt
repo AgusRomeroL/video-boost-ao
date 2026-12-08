@@ -43,9 +43,12 @@ object Capabilities {
 
     /**
      * `WRITE_SECURE_SETTINGS` concedido a este proceso (auto-concedido con
-     * `pm grant`, ver el manifest). Chequeo barato para la UI; para decidir si
-     * hacer una escritura conviene [SecureSettings.canWriteNow], que no depende
-     * de la caché de permisos local.
+     * `pm grant`, ver el manifest). Chequeo barato, sin tocar el provider: el
+     * permiso según el sistema, o una escritura que ya se vio funcionar en
+     * este proceso ([SecureSettings.writeConfirmed]), que es lo único cierto
+     * en los instantes que siguen a un `pm grant`. Es el predicado ÚNICO para
+     * la UI, [canRunOnDemand] y [CameraWatchService.sync]; para decidir si
+     * hacer una escritura conviene [SecureSettings.canWriteNow], que la prueba.
      *
      * OJO: esto NO entra en [fullAutoReady] ni en [canMonitorClose] a propósito.
      * El permiso permite REACTIVAR, no leer el primer plano; si contara como
@@ -54,7 +57,7 @@ object Capabilities {
      */
     fun canWriteSecureSettings(context: Context): Boolean =
         context.checkSelfPermission(Manifest.permission.WRITE_SECURE_SETTINGS) ==
-            PackageManager.PERMISSION_GRANTED
+            PackageManager.PERMISSION_GRANTED || SecureSettings.writeConfirmed
 
     /** ¿Puede la app volver a activarse sola al cerrarse la app sensible? Es lo
      *  que habilita la cuenta atrás de gracia: sin esto el usuario reactiva a
