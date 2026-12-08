@@ -1,0 +1,5 @@
+Captura mágica (serie Pixel 11 Pro): Video Boost ahora también se enciende ahí, una vez por sesión de Cámara. Una tarjeta nueva de modos de cámara permite elegir Video, Captura mágica o ambos; aparece cuando la app ya vio la pestaña de Captura mágica.
+
+El botón "Conceder los permisos ahora" del modo bajo demanda ahora funciona por Shizuku, no solo por ADB inalámbrico.
+
+Etiquetas de cámara actualizadas para Pixel Camera 11.3, conservando las anteriores para reconocer ambas versiones.

@@ -20,8 +20,8 @@ android {
         applicationId = "com.agustin.videoboostao"
         minSdk = 33
         targetSdk = 36
-        versionCode = 16
-        versionName = "2.14"
+        versionCode = 18
+        versionName = "2.15"
     }
 
     signingConfigs {

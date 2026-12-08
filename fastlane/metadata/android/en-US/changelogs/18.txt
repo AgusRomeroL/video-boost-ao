@@ -1,0 +1,5 @@
+Magic Capture (Pixel 11 Pro series): Video Boost is now turned on there too, once per Camera session. A new Camera modes card lets you pick Video, Magic Capture or both; it appears after the app has seen the Magic Capture tab.
+
+The "Grant the permissions now" button for on-demand mode now works through Shizuku, not only wireless ADB.
+
+Updated camera labels for Pixel Camera 11.3, keeping the older ones so both versions are recognised.
