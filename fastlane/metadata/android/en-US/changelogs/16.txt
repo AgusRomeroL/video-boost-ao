@@ -1,0 +1,5 @@
+Survives another app switching off your accessibility services. Any program with shell identity (uiautomator, Appium, test runners, desktop tools left running over ADB) silently suppresses every accessibility service on the phone and wipes the enabled list.
+
+The app now checks whether its service is really bound instead of trusting the setting, shows "Blocked by another app" with an explanation, and is back within seconds of the other tool exiting.
+
+Always-on mode repairs itself after such a block, with no need to open the app or reboot. Turning the service off yourself is still respected.

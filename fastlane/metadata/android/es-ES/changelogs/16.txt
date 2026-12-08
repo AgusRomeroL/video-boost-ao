@@ -1,0 +1,5 @@
+Sobrevive a que otra app apague tus servicios de accesibilidad. Cualquier programa con identidad de shell (uiautomator, Appium, lanzadores de pruebas, herramientas de escritorio que dejan un agente por ADB) suprime sin avisar todos los servicios de accesibilidad del teléfono y borra la lista de activados.
+
+Ahora la app comprueba si su servicio está realmente vinculado en vez de confiar en el ajuste, muestra "Bloqueado por otra app" con una explicación, y vuelve a los pocos segundos de que la otra herramienta termine.
+
+El modo siempre activo se repara solo tras un bloqueo así, sin abrir la app ni reiniciar. Si eres tú quien lo apaga, se respeta.
