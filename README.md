@@ -125,6 +125,11 @@ no need to disable accessibility.
   Under **How it turns on** you can choose Video, Magic Capture or both. That
   choice shows up once the app has seen the Magic Capture tab in Pixel Camera,
   so open the Camera once first; on phones without the mode it never appears.
+- **Mode confirmation**, under **How it turns on**: the service waits until it
+  has read the same camera mode twice in a row before it acts, so a camera that
+  flashes video for an instant while it opens does not get Video Boost turned
+  on. The slider goes from one reading (act on the first look, as older
+  versions did) to five, and each extra reading costs about 150 ms.
 - **Two activation modes**: always on (works on any Pixel Pro, no special
   permissions) or **only when the Camera opens**, which keeps the accessibility
   service switched off the rest of the time. See
@@ -346,6 +351,7 @@ more of both.
 | **Can't enable the service ("Restricted setting")** | Normal for sideloaded apps on Android 13+. App info → ⋮ → **Allow restricted settings** → confirm, then enable it (see steps above). Installing via a session-based installer (SAI, or Obtainium) avoids this. |
 | **Service enabled, but Video Boost doesn't turn on** | Make sure the camera is in **Video** mode (Video Boost only exists there) and your device actually **has** Video Boost (Pixel Pro, 8 Pro+). Confirm the sparkle icon appears top-left. Check logs: `adb logcat -s VideoBoostAO`. |
 | **I use a patched Pixel Camera (GCam mod) and nothing happens** | The service only works on the camera app you picked under **Camera app**, Google's Pixel Camera by default. Pick the mod there and run **Test this camera app**: it will tell you whether that app exposes Video Boost at all. See [Patched camera apps](#patched-camera-apps-gcam-mods). |
+| **My camera is set to open in photo mode, but sometimes it lands in video with Video Boost on** | Raise **Confirm the mode before acting** under **How it turns on**: the service then needs more consecutive readings of the same mode before it touches anything. Note that two buttons in the app do ask the camera for video mode, **Try it now** and **Test this camera app**, so a camera resumed from recents after either can come back in video. If it keeps happening, send `adb logcat -s VideoBoostAO`: the line *Modo al abrir la cámara* says which mode the service saw. |
 | **It worked, then stopped after a Pixel Camera update** | A Feature Drop changed the UI. See *maintenance* below: re-anchor the resource-id and regenerate the localized labels. Open an issue and I'll push a fix. |
 | **Nothing happens right after enabling** | Android sometimes needs a moment to bind a freshly enabled service. Close the camera fully and reopen it once. |
 | **Says it's on, but nothing happens, and all your other accessibility apps died too** | Some other app on your phone is holding Android's **UI automation** (`uiautomator`, Appium, an instrumented-test runner, or a desktop tool that leaves an agent running over ADB). While that agent lives, Android switches off **every** accessibility service on the device and wipes the enabled list. The app detects this, says *Blocked by another app*, posts a notification, and turns itself back on as soon as the agent goes away. To confirm and fix it now: `adb shell "ps -A \| grep app_process"` and kill the stray process. |

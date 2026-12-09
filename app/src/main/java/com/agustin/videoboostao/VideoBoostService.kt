@@ -52,6 +52,12 @@ class VideoBoostService : AccessibilityService() {
          *  solo estaba tardando en dibujar el visor. */
         private const val MAX_PROBE_ATTEMPTS = 60
 
+        /** Tope de esperas de la guarda de estabilidad del modo, para que una
+         *  lectura que oscila sin parar no quede sondeando toda la sesión.
+         *  Pasado el tope se espera al próximo evento de la cámara, igual que
+         *  cuando no hay nada que hacer. 20 lecturas son unos 3 s. */
+        private const val MAX_GATE_RETRIES = 20
+
         /** Profundidad del barrido de respaldo por sufijo de resource-id. Las
          *  pestañas del selector ya cuelgan cinco niveles abajo; este margen
          *  cubre un árbol bastante más profundo sin recorrer el visor entero. */
@@ -139,6 +145,21 @@ class VideoBoostService : AccessibilityService() {
 
     private var entryClicks = 0
     private var attempts = 0
+
+    /** Último modo leído y cuántas veces seguidas se leyó igual: la guarda de
+     *  estabilidad ([Prefs.modeConfirmReads]). Cuenta todas las lecturas, foto
+     *  y desconocido incluidos, porque un parpadeo tiene que reiniciar la
+     *  cuenta o la guarda no filtraría nada. */
+    private var lastModeRead: CameraMode? = null
+    private var sameModeReads = 0
+
+    /** Esperas que lleva la guarda en esta sesión, para no sondear sin fin si
+     *  la lectura oscila ([MAX_GATE_RETRIES]). */
+    private var gateRetries = 0
+
+    /** Ya se dejó constancia del modo con el que se actuó en esta sesión. El
+     *  log va una sola vez: con la cámara abierta esto corre cada segundo. */
+    private var modeLogged = false
 
     /** Esta sesión de cámara es la prueba que pidió el usuario
      *  ([CameraProbe]): no se toca ningún control, solo se mira y se contesta. */
@@ -272,6 +293,10 @@ class VideoBoostService : AccessibilityService() {
         probeSawVideoMode = false
         probeSawEntry = false
         relaxedIds = false
+        lastModeRead = null
+        sameModeReads = 0
+        gateRetries = 0
+        modeLogged = false
         resetCounters()
         handler.removeCallbacks(attemptRunnable)
     }
@@ -331,6 +356,11 @@ class VideoBoostService : AccessibilityService() {
         // con el modo para el que se abrió.
         val mode = if (read == CameraMode.UNKNOWN) panelOpenedFor ?: read else read
 
+        // La cuenta va sobre la lectura CRUDA, no sobre el modo con respaldo:
+        // [panelOpenedFor] es una inferencia nuestra sobre un árbol que tapamos
+        // nosotros, y se confirmaría la racha a sí misma.
+        val steady = countModeRead(read)
+
         // El modo en el que hay algo que hacer, o null si no hay nada: modo
         // foto, un modo ya resuelto, o uno que el usuario apagó en la app.
         val target = when (mode) {
@@ -341,9 +371,43 @@ class VideoBoostService : AccessibilityService() {
             else -> null
         }
         if (target == null) {
+            // Ilegible con una racha a medias no es "no hay nada que hacer",
+            // es "todavía no se sabe": si acá se devolviera sin reintentar, la
+            // racha quedaría colgada esperando el próximo evento de la cámara,
+            // y una sesión de video de verdad podría quedarse sin activar.
+            // Acotado por [MAX_GATE_RETRIES], igual que la espera de la guarda.
+            if (read == CameraMode.UNKNOWN && !steady && panelOpenedFor == null &&
+                lastModeRead != null && lastModeRead != CameraMode.OTHER &&
+                gateRetries++ < MAX_GATE_RETRIES
+            ) {
+                retry()
+                return
+            }
             // No actuar ni reintentar. El próximo evento de la cámara (p. ej.
             // un cambio de modo) re-dispara el chequeo.
             return
+        }
+
+        // Guarda de estabilidad: actuar sobre el modo en el que el usuario
+        // está, no sobre el que la cámara mostró de paso mientras abría. Con
+        // nuestro propio panel abierto no aplica: ahí ya estamos comprometidos
+        // con ese modo y la lectura es de nuestro panel, no del visor.
+        if (panelOpenedFor == null && !steady) {
+            Log.d(
+                TAG,
+                "Modo $mode inestable (lectura $sameModeReads de ${Prefs.modeConfirmReads(this)}); espero",
+            )
+            // Antes de `attempts++`: esperar no gasta presupuesto de intentos.
+            if (gateRetries++ < MAX_GATE_RETRIES) retry()
+            return
+        }
+        if (!modeLogged) {
+            // Una línea por sesión de cámara, que es lo que hay que pedirle a
+            // quien reporte que la cámara se le fue a video sola: dice con qué
+            // modo actuamos y cuánto tardó en quedarse quieto.
+            modeLogged = true
+            val veces = if (sameModeReads == 1) "lectura" else "lecturas"
+            Log.i(TAG, "Modo al abrir la cámara: $mode (confirmado en $sameModeReads $veces)")
         }
         if (target != currentMode) {
             currentMode = target
@@ -662,6 +726,28 @@ class VideoBoostService : AccessibilityService() {
         resources.configuration.locales[0]?.language ?: "en"
 
     /**
+     * Cuenta las lecturas seguidas del mismo modo y dice si ya alcanzan para
+     * actuar ([Prefs.modeConfirmReads]).
+     *
+     * [CameraMode.UNKNOWN] no suma ni rompe la racha: "no se pudo leer" no es
+     * "cambió de modo", y recién abierta la cámara las primeras lecturas suelen
+     * venir ilegibles. Romperla ahí dejaría sin activar una sesión de video de
+     * verdad; sumarla sería peor, porque un árbol ilegible terminaría
+     * confirmando justo el modo transitorio que esto tiene que descartar.
+     */
+    private fun countModeRead(read: CameraMode): Boolean {
+        when {
+            read == CameraMode.UNKNOWN -> Unit
+            read == lastModeRead -> sameModeReads++
+            else -> {
+                lastModeRead = read
+                sameModeReads = 1
+            }
+        }
+        return sameModeReads >= Prefs.modeConfirmReads(this)
+    }
+
+    /**
      * Modo activo. En Pixel Camera 11 Magic Capture es una pestaña del selector
      * Foto / Video / Magic Capture y no tiene carrusel; Video sigue siendo un
      * chip del carrusel dentro de la pestaña Video.
@@ -714,12 +800,28 @@ class VideoBoostService : AccessibilityService() {
         // nodo en el árbol. Si este teléfono ya mostró la pestaña alguna vez,
         // un árbol raro no alcanza para darla por ausente.
         if (switcher == null && !Prefs.magicCaptureSeen(this)) setMagicAbsent(true)
-        return when {
+        val verdict = when {
             selected.any { matches(it, CameraLabels.videoModeLabels(lang)) } -> CameraMode.VIDEO
             // Por si alguna versión lo mueve al carrusel.
             selected.any { matches(it, magicLabels) } -> CameraMode.MAGIC_CAPTURE
             else -> CameraMode.OTHER
         }
+        // La línea que hay que pedirle a quien reporte que la cámara se le fue
+        // a video sola: Video salido del carrusel sin ninguna pestaña marcada
+        // es la forma que tendría un modo transitorio del arranque. Con la
+        // pestaña de Video marcada no hay nada raro que contar, y queda
+        // silenciada en cuanto la sesión actúa, que es lo que marca
+        // [modeLogged].
+        //
+        // Con NUESTRO panel abierto el selector también se queda sin pestañas
+        // (verificado en un Pixel 10 Pro XL: la línea saltaba en cada prueba de
+        // app de cámara), y eso no dice nada del arranque: ahí se calla, o el
+        // reporte vendría lleno de falsos positivos.
+        if (verdict == CameraMode.VIDEO && tab == null && !modeLogged && panelOpenedFor == null) {
+            val selector = if (switcher == null) "ausente" else "presente"
+            Log.i(TAG, "Video leído del carrusel sin pestaña marcada (selector: $selector)")
+        }
+        return verdict
     }
 
     /**

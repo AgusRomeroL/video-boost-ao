@@ -188,10 +188,14 @@
     <string name="mode_linger_hint">Gracia para que salir un momento a la galería y volver no apague y encienda el servicio. Si aparece una app sensible, la gracia se corta y se apaga al toque.</string>
 
     <!-- Modos de cámara -->
+    <string name="mode_confirm_title">Confirmar el modo antes de actuar</string>
+    <string name="mode_confirm_value">%1$d lecturas</string>
+    <string name="mode_confirm_value_one">1 lectura</string>
+    <string name="mode_confirm_hint">Cuántas veces seguidas tiene que leer el servicio el mismo modo de cámara antes de encender Video Boost. Cada lectura de más cuesta unos 150 ms y descarta una cámara que muestra video un instante mientras abre.</string>
     <string name="camera_modes_title">Modos de cámara</string>
     <string name="camera_modes_body">Dónde se enciende Video Boost. Al menos uno queda activo; para frenarlo en todos, pausalo en la pantalla principal.</string>
     <string name="camera_mode_video_title">Video</string>
-    <string name="camera_mode_video_desc">El modo de video de siempre. Una vez por sesión de Cámara.</string>
+    <string name="camera_mode_video_desc">El modo de video de siempre. Una vez por sesión de Cámara, la primera vez que entrás al modo.</string>
     <string name="camera_mode_magic_title">Captura mágica</string>
     <string name="camera_mode_magic_desc">Pixel 11 Pro en adelante. Una vez por sesión de Cámara, la primera vez que entrás al modo.</string>
 

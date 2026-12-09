@@ -188,10 +188,14 @@
     <string name="mode_linger_hint">Grace period so hopping out to the gallery and back does not switch the service off and on again. A sensitive app in the foreground cuts it short and switches off at once.</string>
 
     <!-- Camera modes -->
+    <string name="mode_confirm_title">Confirm the mode before acting</string>
+    <string name="mode_confirm_value">%1$d readings</string>
+    <string name="mode_confirm_value_one">1 reading</string>
+    <string name="mode_confirm_hint">How many times in a row the service has to read the same camera mode before it turns Video Boost on. Each extra reading costs about 150 ms and ignores a camera that shows video for an instant while it opens.</string>
     <string name="camera_modes_title">Camera modes</string>
     <string name="camera_modes_body">Where Video Boost gets turned on. At least one stays on; to stop it everywhere, pause it on the main screen.</string>
     <string name="camera_mode_video_title">Video</string>
-    <string name="camera_mode_video_desc">The regular video mode. Once per Camera session.</string>
+    <string name="camera_mode_video_desc">The regular video mode. Once per Camera session, the first time you enter the mode.</string>
     <string name="camera_mode_magic_title">Magic Capture</string>
     <string name="camera_mode_magic_desc">Pixel 11 Pro and later. Once per Camera session, the first time you enter the mode.</string>
 
