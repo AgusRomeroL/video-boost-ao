@@ -1,0 +1,5 @@
+App de cámara: elegí cualquier cámara instalada y el servicio trabaja sobre esa en vez de la Pixel Camera de Google, que es lo que necesita una Pixel Camera parcheada (un mod de GCam). "Probar esta app de cámara" abre la elegida en modo video y te dice si expone Video Boost, en vez de dejarte adivinando.
+
+El servicio ahora espera a leer el mismo modo de cámara tres veces seguidas antes de actuar, así una cámara que muestra video un instante mientras abre no termina con Video Boost encendido. Cuántas lecturas se elige con un deslizador en "Cómo se enciende".
+
+Los interruptores de Video y Captura mágica ahora describen la misma conducta, que es la que siempre tuvieron: una vez por sesión de Cámara, la primera vez que entrás al modo.

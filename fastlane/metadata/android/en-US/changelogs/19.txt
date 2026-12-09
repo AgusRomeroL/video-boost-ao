@@ -1,0 +1,5 @@
+Camera app: pick any installed camera and the service works on that one instead of Google's Pixel Camera, which is what a patched Pixel Camera (a GCam mod) needs. "Test this camera app" opens the one you picked in video mode and tells you whether it exposes Video Boost at all, instead of leaving you guessing.
+
+The service now waits until it has read the same camera mode three times in a row before it acts, so a camera that shows video for an instant while it opens does not get Video Boost turned on. How many readings is a slider under "How it turns on".
+
+The Video and Magic Capture switches now describe the same behaviour, which is the one they have always had: once per Camera session, the first time you enter the mode.
