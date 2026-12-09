@@ -48,9 +48,13 @@ object Prefs {
     const val MAX_LINGER_SEC = 60
 
     /** Lecturas seguidas del mismo modo antes de actuar, y tope del deslizador.
-     *  Dos por defecto: filtra el parpadeo del arranque de la cámara costando
-     *  una lectura más (unos 150 ms). Uno es la conducta histórica. */
-    const val DEFAULT_MODE_CONFIRM_READS = 2
+     *
+     *  Tres por defecto, unos 300 ms de modo sostenido. Dos (150 ms) no alcanza
+     *  para lo que se reportó: para que Video Boost termine encendido hacen
+     *  falta 300-700 ms de interfaz de video (abrir el panel, encontrar la
+     *  fila, tocarla, verificarla), así que el modo que hay que descartar duró
+     *  más que un parpadeo de 150 ms. Uno es la conducta histórica. */
+    const val DEFAULT_MODE_CONFIRM_READS = 3
     const val MAX_MODE_CONFIRM_READS = 5
 
     private fun prefs(context: Context): SharedPreferences =
