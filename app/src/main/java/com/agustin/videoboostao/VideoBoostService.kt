@@ -9,8 +9,10 @@ import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 
 /**
- * Reactiva Video Boost cada vez que Pixel Camera pasa a primer plano en
- * modo video. Pixel Camera lo modela como un control segmentado de dos
+ * Reactiva Video Boost cada vez que la app de cámara pasa a primer plano en
+ * modo video. La app es la elegida en [Prefs.cameraPackage] (por defecto, la
+ * Pixel Camera de Google); con una parcheada puede no haber nada que activar,
+ * y para eso está la prueba de [CameraProbe], que corre en este mismo servicio. Pixel Camera lo modela como un control segmentado de dos
  * ImageButton ("Video Boost off" / "Video Boost on"), no como un Switch:
  * no hay isChecked, el estado se lee con isSelected. El botón "on" es
  * siempre el de más a la derecha dentro de la fila (mismo patrón que
@@ -43,6 +45,17 @@ class VideoBoostService : AccessibilityService() {
 
         /** Máximo de aperturas de panel por sesión antes de desistir. */
         private const val MAX_ENTRY_CLICKS = 3
+
+        /** Presupuesto de intentos de la prueba del usuario ([CameraProbe]), más
+         *  holgado que el de la activación: es una sola vez, a pedido, y vale
+         *  más tardar un segundo de más que contestarle "no sirve" a una app que
+         *  solo estaba tardando en dibujar el visor. */
+        private const val MAX_PROBE_ATTEMPTS = 60
+
+        /** Profundidad del barrido de respaldo por sufijo de resource-id. Las
+         *  pestañas del selector ya cuelgan cinco niveles abajo; este margen
+         *  cubre un árbol bastante más profundo sin recorrer el visor entero. */
+        private const val ID_SCAN_MAX_DEPTH = 16
 
         /** Espera antes de confirmar que la cámara dejó el primer plano. Los
          *  gestos del sistema (p. ej. nuestro BACK) emiten eventos de ventana
@@ -127,6 +140,33 @@ class VideoBoostService : AccessibilityService() {
     private var entryClicks = 0
     private var attempts = 0
 
+    /** Esta sesión de cámara es la prueba que pidió el usuario
+     *  ([CameraProbe]): no se toca ningún control, solo se mira y se contesta. */
+    private var probing = false
+
+    /** La prueba de esta sesión ya contestó: no queda nada por hacer hasta que
+     *  la cámara deje el primer plano. Ni activación ni Magic Capture: el
+     *  usuario pidió una comprobación, no que le cambiemos los ajustes. */
+    private var probeDone = false
+
+    /** Se llegó a leer el modo video durante la prueba. Sin esto, no encontrar
+     *  la fila no dice nada de la app. */
+    private var probeSawVideoMode = false
+
+    /** Se llegó a ver el botón que abre el panel de ajustes durante la prueba.
+     *  Separa "esta app no tiene la fila" de "esta app no es Pixel Camera". */
+    private var probeSawEntry = false
+
+    /** Hubo que buscar los resource-id por sufijo y no por el paquete elegido.
+     *  Se le informa al usuario con el resultado de la prueba: dice que la app
+     *  conserva el espacio de nombres de recursos de la cámara de Google. */
+    private var relaxedIds = false
+
+    /** Nodos del barrido de respaldo de ESTE intento, indexados por sufijo, o
+     *  null si todavía no se barrió. Un barrido por intento y no uno por
+     *  búsqueda: cada `getChild` es una consulta al árbol de la otra app. */
+    private var idScan: Map<String, List<AccessibilityNodeInfo>>? = null
+
     override fun onAccessibilityEvent(event: AccessibilityEvent) {
         val pkg = event.packageName?.toString() ?: return
 
@@ -171,8 +211,8 @@ class VideoBoostService : AccessibilityService() {
         // Sin filtro de package en el manifest: el filtrado es acá. Los
         // eventos de otras apps solo sirven para detectar que la cámara
         // dejó el primer plano y resetear la sesión; nunca se inspecciona
-        // ni toca nada fuera de Pixel Camera.
-        if (pkg != Selectors.CAMERA_PACKAGE) {
+        // ni toca nada fuera de la app de cámara elegida.
+        if (pkg != cameraPackage()) {
             if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED &&
                 (videoHandled || magicHandled || attempts > 0) &&
                 !handler.hasCallbacks(resetCheckRunnable)
@@ -197,9 +237,16 @@ class VideoBoostService : AccessibilityService() {
         }
     }
 
+    /** App de cámara sobre la que trabaja el servicio. Se lee de las
+     *  preferencias en cada uso y no se cachea: `SharedPreferences` ya está en
+     *  memoria, y un valor cacheado habría que invalidarlo cuando el usuario
+     *  cambia de app con el servicio enlazado. */
+    private fun cameraPackage(): String = Prefs.cameraPackage(this)
+
     /** Nada más que hacer hasta que la cámara deje el primer plano: cada modo
      *  activado ya se resolvió una vez en esta sesión. */
     private fun sessionDone(): Boolean {
+        if (probeDone) return true
         val videoDone = videoHandled || !Prefs.boostInVideo(this)
         val magicDone = magicHandled || magicAbsent || !Prefs.boostInMagicCapture(this)
         return videoDone && magicDone
@@ -208,7 +255,7 @@ class VideoBoostService : AccessibilityService() {
     /** Solo resetea si la cámara realmente dejó el primer plano. */
     private fun confirmCameraGone() {
         val fg = rootInActiveWindow?.packageName?.toString()
-        if (fg == Selectors.CAMERA_PACKAGE) return
+        if (fg == cameraPackage()) return
         Log.d(TAG, "Cámara en segundo plano; reseteo sesión")
         resetSession()
     }
@@ -220,6 +267,11 @@ class VideoBoostService : AccessibilityService() {
         currentMode = null
         panelOpenedFor = null
         lastEntryClickMs = 0L
+        probing = false
+        probeDone = false
+        probeSawVideoMode = false
+        probeSawEntry = false
+        relaxedIds = false
         resetCounters()
         handler.removeCallbacks(attemptRunnable)
     }
@@ -234,14 +286,46 @@ class VideoBoostService : AccessibilityService() {
     }
 
     private fun attemptActivation() {
-        if (sessionDone()) return
+        val camera = cameraPackage()
+        idScan = null
 
-        val root = rootInActiveWindow
-        if (root == null || root.packageName?.toString() != Selectors.CAMERA_PACKAGE) {
+        // La prueba que pidió el usuario manda en toda la sesión: mientras está
+        // viva no se activa nada, y una vez contestada tampoco (ver [probeDone]).
+        if (CameraProbe.pendingFor(this, camera)) {
+            if (!probing) {
+                Log.i(TAG, "Prueba de la app de cámara en curso ($camera)")
+                probing = true
+                currentMode = null
+                probeSawVideoMode = false
+                probeSawEntry = false
+                resetCounters()
+            }
+        } else if (probing) {
+            // Venció el plazo mientras probábamos: la pantalla ya lo contó como
+            // fallo, así que contestar ahora contradiría lo que el usuario leyó.
+            Log.w(TAG, "Prueba de la app de cámara: venció el plazo")
+            probing = false
+            probeDone = true
             return
         }
 
-        val read = readMode(root)
+        // La prueba no la frena una sesión ya resuelta: si el usuario activó en
+        // esta misma sesión de cámara y pidió la prueba sin que la sesión se
+        // reiniciara, callarse ahora la dejaría vencer por plazo. Una prueba ya
+        // contestada sí frena todo, por [probeDone] dentro de sessionDone.
+        if (!probing && sessionDone()) return
+
+        val root = rootInActiveWindow
+        if (root == null || root.packageName?.toString() != camera) {
+            return
+        }
+
+        if (probing) {
+            probeAttempt(root, camera)
+            return
+        }
+
+        val read = readMode(root, camera)
         // Con nuestro panel abierto el modo puede quedar tapado (en Magic
         // Capture no hay carrusel y el selector pierde sus pestañas): seguir
         // con el modo para el que se abrió.
@@ -280,8 +364,7 @@ class VideoBoostService : AccessibilityService() {
         }
 
         // Caso 2: panel colapsado, abrirlo con el botón de entrada.
-        val entry = root.findAccessibilityNodeInfosByViewId(Selectors.VIDEO_SETTINGS_ENTRY_ID)
-            ?.firstOrNull()
+        val entry = findEntryButton(root, camera)
         if (entry != null) {
             val now = android.os.SystemClock.uptimeMillis()
             if (now - lastEntryClickMs < ENTRY_RECLICK_COOLDOWN_MS) {
@@ -390,6 +473,114 @@ class VideoBoostService : AccessibilityService() {
         }
     }
 
+    // ---------- Prueba de la app de cámara ----------
+
+    /**
+     * Un intento de la prueba del usuario ([CameraProbe]): la misma secuencia
+     * que la activación, con los mismos ayudantes, SIN el click. Que use la
+     * misma `findVideoBoostOnButton` y el mismo botón de entrada es lo que hace
+     * que un "sí" valga: una búsqueda propia podría encontrar la fila donde el
+     * servicio no la encuentra, y la prueba estaría mintiendo.
+     *
+     * Lo único que sí toca es abrir el panel de ajustes, que es lo que hay que
+     * hacer para ver la fila, y se cierra igual que siempre al terminar.
+     */
+    private fun probeAttempt(root: AccessibilityNodeInfo, camera: String) {
+        if (attempts >= MAX_PROBE_ATTEMPTS) {
+            finishProbe(camera)
+            return
+        }
+        attempts++
+
+        val read = readMode(root, camera)
+        val mode = if (read == CameraMode.UNKNOWN) panelOpenedFor ?: read else read
+        if (mode == CameraMode.VIDEO) probeSawVideoMode = true
+
+        // La fila está a la vista: es la respuesta, y acá se termina.
+        val onButton = findVideoBoostOnButton(root)
+        if (onButton != null) {
+            reportProbe(
+                camera,
+                if (onButton.isSelected) CameraProbe.Result.FOUND_ALREADY_ON
+                else CameraProbe.Result.FOUND,
+            )
+            return
+        }
+
+        // El botón de entrada se busca ANTES de mirar el modo, aunque todavía no
+        // se pueda tocar: es lo que separa "esta app no es la interfaz que el
+        // servicio conoce" de "es una cámara conocida, pero no está en video".
+        // Buscarlo después del modo haría que una app cualquiera contestara
+        // siempre lo segundo, que no le sirve a nadie.
+        val entry = findEntryButton(root, camera)
+        if (entry != null) probeSawEntry = true
+
+        // Fuera del modo video no hay nada que concluir sobre la fila: el visor
+        // puede estar todavía cargando, o la app pudo abrir en modo foto. Se
+        // sigue mirando hasta agotar el presupuesto.
+        if (mode != CameraMode.VIDEO) {
+            retry()
+            return
+        }
+
+        if (entry != null) {
+            val now = android.os.SystemClock.uptimeMillis()
+            if (now - lastEntryClickMs < ENTRY_RECLICK_COOLDOWN_MS) {
+                retry()
+                return
+            }
+            if (entryClicks >= MAX_ENTRY_CLICKS) {
+                // Se abrió el panel las veces permitidas y la fila no apareció.
+                finishProbe(camera)
+                return
+            }
+            Log.d(TAG, "Prueba: abriendo panel Video Settings (intento $attempts)")
+            if (entry.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
+                lastEntryClickMs = now
+                entryClicks++
+                panelOpenedFor = CameraMode.VIDEO
+                handler.postDelayed(attemptRunnable, PANEL_SETTLE_MS)
+            } else {
+                retry()
+            }
+            return
+        }
+
+        retry()
+    }
+
+    /** Presupuesto agotado: el desenlace lo dice hasta dónde se llegó a leer. */
+    private fun finishProbe(camera: String) {
+        reportProbe(
+            camera,
+            when {
+                // Sin el botón que abre el panel no hay interfaz conocida, y eso
+                // se dice antes que nada: es la respuesta útil para una cámara
+                // parcheada. El modo solo se menciona cuando la app sí es una
+                // cámara reconocible que nunca llegó a modo video.
+                !probeSawEntry -> CameraProbe.Result.NO_PANEL
+                !probeSawVideoMode -> CameraProbe.Result.NO_VIDEO_MODE
+                else -> CameraProbe.Result.NO_ROW
+            },
+        )
+    }
+
+    /** Contesta, deja el visor como estaba y cierra la sesión de prueba. */
+    private fun reportProbe(camera: String, result: CameraProbe.Result) {
+        Log.i(TAG, "Prueba de la app de cámara ($camera): $result (ids relajados: $relaxedIds)")
+        CameraProbe.report(this, camera, result, relaxedIds)
+        probing = false
+        probeDone = true
+        currentMode = null
+        resetCounters()
+        handler.removeCallbacks(attemptRunnable)
+        if (panelOpenedFor != null) {
+            // El panel lo abrimos nosotros: dejar el visor como lo encontró.
+            handler.postDelayed({ performGlobalAction(GLOBAL_ACTION_BACK) }, 100L)
+            panelOpenedFor = null
+        }
+    }
+
     private fun setMagicAbsent(value: Boolean) {
         if (magicAbsent == value) return
         magicAbsent = value
@@ -397,6 +588,74 @@ class VideoBoostService : AccessibilityService() {
     }
 
     // ---------- Búsqueda de nodos ----------
+
+    /** Botón que abre el panel de ajustes de video, con el respaldo por sufijo. */
+    private fun findEntryButton(
+        root: AccessibilityNodeInfo,
+        camera: String,
+    ): AccessibilityNodeInfo? =
+        nodesByViewId(root, camera, Selectors.VIDEO_SETTINGS_ENTRY_SUFFIX).firstOrNull()
+
+    /**
+     * Nodos por resource-id, construyendo el id con el paquete elegido.
+     *
+     * Respaldo por sufijo SOLO cuando la app elegida no es la cámara de Google:
+     * un gcam mod suele estar repaqueteado renombrando el paquete del manifest
+     * sin tocar la tabla de recursos, así que corre como `com.algo.mod` y sus
+     * nodos siguen diciendo `com.google.android.GoogleCamera:id/...`. Con el id
+     * construido no aparecería nada y el servicio no tendría por dónde empezar.
+     *
+     * Con la cámara de Google no se barre nunca: ese camino queda exactamente
+     * como estaba, con una sola consulta indexada por el sistema.
+     */
+    private fun nodesByViewId(
+        root: AccessibilityNodeInfo,
+        camera: String,
+        suffix: String,
+    ): List<AccessibilityNodeInfo> {
+        val exact = root.findAccessibilityNodeInfosByViewId(camera + suffix)
+        if (!exact.isNullOrEmpty()) return exact
+        if (camera == Selectors.DEFAULT_CAMERA_PACKAGE) return emptyList()
+        val scan = idScan ?: buildIdScan(root).also { idScan = it }
+        val hits = scan[suffix].orEmpty()
+        if (hits.isNotEmpty() && !relaxedIds) {
+            relaxedIds = true
+            Log.i(TAG, "Nodos encontrados por sufijo de resource-id, no por $camera")
+        }
+        return hits
+    }
+
+    /**
+     * Un único recorrido del árbol que agrupa por sufijo los nodos de interés.
+     * Uno por intento y no uno por búsqueda: cada `getChild` cruza el proceso de
+     * la otra app, y esto corre cada 150 ms.
+     */
+    private fun buildIdScan(root: AccessibilityNodeInfo): Map<String, List<AccessibilityNodeInfo>> {
+        val out = HashMap<String, MutableList<AccessibilityNodeInfo>>()
+        collectByViewIdSuffix(root, out, depth = 0)
+        return out
+    }
+
+    private fun collectByViewIdSuffix(
+        node: AccessibilityNodeInfo,
+        out: MutableMap<String, MutableList<AccessibilityNodeInfo>>,
+        depth: Int,
+    ) {
+        if (depth > ID_SCAN_MAX_DEPTH) return
+        val id = node.viewIdResourceName
+        if (id != null) {
+            for (suffix in Selectors.ID_SUFFIXES) {
+                if (id.endsWith(suffix)) {
+                    out.getOrPut(suffix) { mutableListOf() }.add(node)
+                    break
+                }
+            }
+        }
+        for (i in 0 until node.childCount) {
+            val child = node.getChild(i) ?: continue
+            collectByViewIdSuffix(child, out, depth + 1)
+        }
+    }
 
     /** Idioma actual del sistema (el mismo con el que Pixel Camera se renderiza). */
     private fun systemLanguage(): String =
@@ -416,11 +675,11 @@ class VideoBoostService : AccessibilityService() {
      * ausente el modo en cuanto abríamos nuestro propio panel, justo en los
      * teléfonos que lo tienen.
      */
-    private fun readMode(root: AccessibilityNodeInfo): CameraMode {
+    private fun readMode(root: AccessibilityNodeInfo, camera: String): CameraMode {
         val lang = systemLanguage()
         val magicLabels = CameraLabels.magicCaptureModeLabels(lang)
-        val switcher = root.findAccessibilityNodeInfosByViewId(Selectors.SUPERMODE_SWITCHER_ID)
-            ?.firstOrNull()
+        val switcher = nodesByViewId(root, camera, Selectors.SUPERMODE_SWITCHER_SUFFIX)
+            .firstOrNull()
         val tab = switcher?.let { findChecked(it, depth = 0) }
         if (switcher != null && tab != null) {
             // Hay una pestaña marcada, así que las pestañas están de verdad en
@@ -445,9 +704,8 @@ class VideoBoostService : AccessibilityService() {
                 }
             }
         }
-        val selected = root.findAccessibilityNodeInfosByViewId(Selectors.MODE_CHIP_TEXT_ID)
-            ?.filter { it.isSelected }
-            .orEmpty()
+        val selected = nodesByViewId(root, camera, Selectors.MODE_CHIP_TEXT_SUFFIX)
+            .filter { it.isSelected }
         if (selected.isEmpty()) return CameraMode.UNKNOWN
         // Carrusel legible y ni rastro del nodo del selector: una cámara que
         // no lo dibuja, así que tampoco tiene pestaña de Magic Capture. No es

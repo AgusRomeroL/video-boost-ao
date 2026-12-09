@@ -35,11 +35,20 @@
       Declaramos el intent de lanzador para ver TODAS las apps del cajón (las
       que el usuario ve), sin recurrir a QUERY_ALL_PACKAGES (marcado como
       anti-feature en F-Droid/IzzyOnDroid).
+
+      El segundo intent es el de grabar video: con él el selector de app de
+      cámara puede destacar las que de verdad son cámaras, y la prueba puede
+      abrir la elegida directamente en modo video, que es el único modo en el
+      que el servicio actúa. No se usa para filtrar la lista: un mod puede
+      haber perdido ese filtro del manifest y seguir sirviendo.
     -->
     <queries>
         <intent>
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+        <intent>
+            <action android:name="android.media.action.VIDEO_CAMERA" />
         </intent>
     </queries>
 
@@ -89,7 +98,7 @@
             android:foregroundServiceType="specialUse">
             <property
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                android:value="Detects when the Pixel Camera app comes to the foreground so Video Boost's accessibility service can be enabled only for that session and disabled again on exit." />
+                android:value="Detects when the chosen camera app comes to the foreground so Video Boost's accessibility service can be enabled only for that session and disabled again on exit." />
         </service>
 
         <!-- Relanza el vigilante tras un reinicio o una actualización. -->

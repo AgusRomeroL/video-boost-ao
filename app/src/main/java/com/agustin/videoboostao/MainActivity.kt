@@ -111,7 +111,9 @@ class MainActivity : ComponentActivity() {
  * en subpantallas para que un usuario nuevo no se encuentre diez tarjetas de
  * golpe.
  */
-private enum class Screen { Main, Mode, Sensitive, AppPicker, Notifications, Advanced, About }
+private enum class Screen {
+    Main, Mode, Camera, CameraPicker, Sensitive, AppPicker, Notifications, Advanced, About
+}
 
 @Composable
 private fun App() {
@@ -122,6 +124,11 @@ private fun App() {
             onBack = { screen = Screen.Main },
             onOpenAdvanced = { screen = Screen.Advanced },
         )
+        Screen.Camera -> CameraScreen(
+            onBack = { screen = Screen.Main },
+            onPickApp = { screen = Screen.CameraPicker },
+        )
+        Screen.CameraPicker -> CameraPickerScreen(onBack = { screen = Screen.Camera })
         Screen.Sensitive -> SensitiveScreen(
             onBack = { screen = Screen.Main },
             onManageApps = { screen = Screen.AppPicker },
@@ -173,6 +180,14 @@ private fun MainScreen(onNavigate: (Screen) -> Unit) {
     var adbPaired by remember { mutableStateOf(AdbManager.isPaired(context)) }
     var fullAutoAdb by remember { mutableStateOf(Prefs.fullAutoAdb(context)) }
     var update by remember { mutableStateOf<UpdateChecker.Update?>(null) }
+    // La app de cámara elegida. Se lee al entrar a la pantalla y no en cada
+    // recomposición: resolver el nombre visible es una consulta a
+    // PackageManager. Volver del selector recompone esta pantalla desde cero,
+    // así que el nombre nunca queda viejo.
+    val cameraPkg = remember { Prefs.cameraPackage(context) }
+    val cameraLabel = remember(cameraPkg) {
+        CameraApps.label(context, cameraPkg) ?: cameraPkg
+    }
 
     var blocked by remember { mutableStateOf(false) }
     var blockedProbe by remember { mutableIntStateOf(0) }
@@ -254,9 +269,12 @@ private fun MainScreen(onNavigate: (Screen) -> Unit) {
             if (ready) {
                 Button(
                     onClick = {
+                        // La app de cámara elegida, no la que el sistema
+                        // prefiera: probar sobre otra no diría nada.
                         context.startActivity(
-                            Intent("android.media.action.VIDEO_CAMERA")
-                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            CameraApps.launchIntent(context, cameraPkg)
+                                ?: Intent(CameraApps.INTENT_ACTION_VIDEO_CAMERA)
+                                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                         )
                     },
                     shape = MaterialTheme.shapes.large,
@@ -291,6 +309,15 @@ private fun MainScreen(onNavigate: (Screen) -> Unit) {
                                 else R.string.mode_always_title
                             ),
                             onClick = { onNavigate(Screen.Mode) },
+                        ),
+                        NavItem(
+                            title = stringResource(R.string.camera_card_title),
+                            subtitle = if (cameraPkg == Selectors.DEFAULT_CAMERA_PACKAGE) {
+                                stringResource(R.string.nav_camera_sub_default)
+                            } else {
+                                cameraLabel
+                            },
+                            onClick = { onNavigate(Screen.Camera) },
                         ),
                         NavItem(
                             title = stringResource(R.string.bank_card_title),
@@ -2084,14 +2111,76 @@ private suspend fun loadInstalledApps(context: Context): List<InstalledApp> =
             .toList()
     }
 
+/**
+ * Cuerpo común de los dos selectores de app (sensibles y cámara): pista,
+ * buscador, sección destacada arriba y todas las apps del cajón abajo. Los dos
+ * selectores muestran la misma lista y solo cambian en el control de cada fila
+ * (casilla múltiple frente a opción única) y en qué apps destacan.
+ *
+ * [apps] en null = todavía cargando.
+ */
+@Composable
+private fun AppPickerBody(
+    modifier: Modifier,
+    hint: String,
+    apps: List<InstalledApp>?,
+    topTitle: String,
+    inTopSection: (InstalledApp) -> Boolean,
+    row: @Composable (InstalledApp) -> Unit,
+) {
+    var query by remember { mutableStateOf("") }
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .padding(horizontal = 20.dp),
+    ) {
+        Text(
+            text = hint,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(Modifier.height(12.dp))
+        OutlinedTextField(
+            value = query,
+            onValueChange = { query = it },
+            label = { Text(stringResource(R.string.bank_manage_search)) },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Spacer(Modifier.height(8.dp))
+        if (apps == null) {
+            // Aún cargando la lista de apps (PackageManager es lento). Componer
+            // el LazyColumn recién con los datos completos evita que Compose
+            // antepon­ga la sección destacada por encima del scroll (anchoring).
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator()
+            }
+        } else {
+            val filtered = apps.filter { it.label.contains(query, ignoreCase = true) }
+            val top = filtered.filter(inTopSection)
+            LazyColumn(modifier = Modifier.fillMaxSize()) {
+                if (top.isNotEmpty()) {
+                    item(key = "header_top") {
+                        AppPickerSectionHeader(topTitle)
+                    }
+                    items(top, key = { "top_" + it.pkg }) { app -> row(app) }
+                }
+                item(key = "header_all") {
+                    AppPickerSectionHeader(stringResource(R.string.bank_manage_section_all))
+                }
+                items(filtered, key = { "all_" + it.pkg }) { app -> row(app) }
+            }
+        }
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun AppPickerScreen(onBack: () -> Unit) {
     val context = LocalContext.current
-    var apps by remember { mutableStateOf<List<InstalledApp>>(emptyList()) }
+    var apps by remember { mutableStateOf<List<InstalledApp>?>(null) }
     var userApps by remember { mutableStateOf(Prefs.sensitiveUserApps(context)) }
     var excluded by remember { mutableStateOf(Prefs.sensitiveExcludedApps(context)) }
-    var query by remember { mutableStateOf("") }
     LaunchedEffect(Unit) { apps = loadInstalledApps(context) }
 
     BackHandler { onBack() }
@@ -2111,9 +2200,6 @@ private fun AppPickerScreen(onBack: () -> Unit) {
         Prefs.setSensitiveExcludedApps(context, excluded)
     }
 
-    val filtered = apps.filter { it.label.contains(query, ignoreCase = true) }
-    val autoApps = filtered.filter { it.builtin }
-
     Scaffold(
         topBar = {
             TopAppBar(
@@ -2126,51 +2212,14 @@ private fun AppPickerScreen(onBack: () -> Unit) {
             )
         },
     ) { innerPadding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-                .padding(horizontal = 20.dp),
-        ) {
-            Text(
-                text = stringResource(R.string.bank_manage_hint),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Spacer(Modifier.height(12.dp))
-            OutlinedTextField(
-                value = query,
-                onValueChange = { query = it },
-                label = { Text(stringResource(R.string.bank_manage_search)) },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            Spacer(Modifier.height(8.dp))
-            if (apps.isEmpty()) {
-                // Aún cargando la lista de apps (PackageManager es lento). Componer
-                // el LazyColumn recién con los datos completos evita que Compose
-                // antepon­ga la sección automática por encima del scroll (anchoring).
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator()
-                }
-            } else {
-                LazyColumn(modifier = Modifier.fillMaxSize()) {
-                    if (autoApps.isNotEmpty()) {
-                        item(key = "header_auto") {
-                            AppPickerSectionHeader(stringResource(R.string.bank_manage_section_auto))
-                        }
-                        items(autoApps, key = { "auto_" + it.pkg }) { app ->
-                            AppPickerRow(app = app, checked = isOn(app), onToggle = { toggle(app) })
-                        }
-                    }
-                    item(key = "header_all") {
-                        AppPickerSectionHeader(stringResource(R.string.bank_manage_section_all))
-                    }
-                    items(filtered, key = { "all_" + it.pkg }) { app ->
-                        AppPickerRow(app = app, checked = isOn(app), onToggle = { toggle(app) })
-                    }
-                }
-            }
+        AppPickerBody(
+            modifier = Modifier.padding(innerPadding),
+            hint = stringResource(R.string.bank_manage_hint),
+            apps = apps,
+            topTitle = stringResource(R.string.bank_manage_section_auto),
+            inTopSection = { it.builtin },
+        ) { app ->
+            AppPickerRow(app = app, checked = isOn(app), onToggle = { toggle(app) })
         }
     }
 }
@@ -2197,6 +2246,313 @@ private fun AppPickerRow(app: InstalledApp, checked: Boolean, onToggle: () -> Un
         Checkbox(checked = checked, onCheckedChange = null)
         Spacer(Modifier.width(12.dp))
         Text(text = app.label, style = MaterialTheme.typography.bodyLarge)
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Subpantalla: app de cámara
+// ---------------------------------------------------------------------------
+
+/**
+ * Elección de la app de cámara y prueba de si sirve.
+ *
+ * El selector existe para las Pixel Camera parcheadas, y con una de esas no hay
+ * forma de prometer que vaya a funcionar: la interfaz puede ser otra. Por eso la
+ * pantalla no se limita a elegir, sino que advierte y ofrece comprobarlo
+ * ([CameraProbe]). Un selector que se queda callado dejaría al usuario grabando
+ * sin Video Boost sin saber por qué.
+ *
+ * El resultado llega por las preferencias y no por un callback: lo escribe el
+ * servicio de accesibilidad mientras esta pantalla está en segundo plano (el
+ * sistema puede hasta matarla), así que se lee al volver y se sondea mientras la
+ * prueba sigue viva.
+ */
+@Composable
+private fun CameraScreen(onBack: () -> Unit, onPickApp: () -> Unit) {
+    val context = LocalContext.current
+
+    val pkg = remember { Prefs.cameraPackage(context) }
+    val installed = remember(pkg) { CameraApps.label(context, pkg) }
+    val isDefault = pkg == Selectors.DEFAULT_CAMERA_PACKAGE
+    var probe by remember { mutableStateOf(CameraProbe.state(context)) }
+    var blocker by remember { mutableStateOf<CameraProbe.Preflight?>(null) }
+
+    LifecycleResumeEffect(Unit) {
+        // Volver de la cámara: acá está la respuesta de la prueba.
+        probe = CameraProbe.state(context)
+        onPauseOrDispose { }
+    }
+    LaunchedEffect(probe?.pending) {
+        // Con la prueba en curso el resultado puede llegar con la pantalla ya
+        // al frente (el servicio la resuelve en cuanto ve el visor), así que se
+        // relee hasta que conteste o venza.
+        while (probe?.pending == true) {
+            delay(500L)
+            probe = CameraProbe.state(context)
+        }
+    }
+
+    SubScreen(title = stringResource(R.string.camera_card_title), onBack = onBack) {
+        Text(
+            text = stringResource(R.string.camera_card_body),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+
+        Card(
+            shape = MaterialTheme.shapes.extraLarge,
+            colors = CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            ),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Column(
+                modifier = Modifier.padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Text(
+                    text = stringResource(R.string.camera_current_label),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+                Text(
+                    text = installed ?: pkg,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Text(
+                    text = pkg,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                if (installed == null) {
+                    Text(
+                        text = stringResource(R.string.camera_missing),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+                FilledTonalButton(
+                    onClick = onPickApp,
+                    shape = MaterialTheme.shapes.large,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(stringResource(R.string.camera_btn_change))
+                }
+                if (!isDefault) {
+                    OutlinedButton(
+                        onClick = {
+                            Prefs.setCameraPackage(context, null)
+                            // El estado de esta pantalla se arma al entrar, así
+                            // que volver atrás es lo que la deja al día.
+                            onBack()
+                        },
+                        shape = MaterialTheme.shapes.large,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(stringResource(R.string.camera_btn_reset))
+                    }
+                }
+            }
+        }
+
+        // La advertencia que acompaña al selector, mientras la prueba no haya
+        // dicho que esta app sirve. No se calla por elegir y seguir de largo.
+        val proven = probe?.pkg == pkg && (
+            probe?.result == CameraProbe.Result.FOUND ||
+                probe?.result == CameraProbe.Result.FOUND_ALREADY_ON
+            )
+        if (!isDefault && !proven) {
+            Text(
+                text = stringResource(R.string.camera_warning),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error,
+            )
+        }
+
+        Card(
+            shape = MaterialTheme.shapes.extraLarge,
+            colors = CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            ),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Column(
+                modifier = Modifier.padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Text(
+                    text = stringResource(R.string.camera_test_title),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Text(
+                    text = stringResource(R.string.camera_test_body),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Button(
+                    onClick = {
+                        // Comprobar ANTES de abrir la cámara: lanzarla para
+                        // esperar un resultado que no puede llegar sería el
+                        // mismo silencio que esta pantalla viene a evitar.
+                        val pre = CameraProbe.preflight(context, pkg)
+                        if (pre != CameraProbe.Preflight.READY) {
+                            blocker = pre
+                        } else {
+                            blocker = null
+                            if (CameraProbe.start(context, pkg)) {
+                                probe = CameraProbe.state(context)
+                            } else {
+                                blocker = CameraProbe.Preflight.CANNOT_LAUNCH
+                            }
+                        }
+                    },
+                    enabled = probe?.pending != true,
+                    shape = MaterialTheme.shapes.large,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(stringResource(R.string.camera_btn_test))
+                }
+                blocker?.let { reason ->
+                    Text(
+                        text = stringResource(preflightMessage(reason)),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+                probe?.let { state ->
+                    if (state.pending) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            CircularProgressIndicator(modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(12.dp))
+                            Text(
+                                text = stringResource(R.string.camera_test_running),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    } else {
+                        state.result?.let { result ->
+                            val good = result == CameraProbe.Result.FOUND ||
+                                result == CameraProbe.Result.FOUND_ALREADY_ON
+                            Text(
+                                text = stringResource(probeMessage(result)),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = if (good) MaterialTheme.colorScheme.primary
+                                else MaterialTheme.colorScheme.error,
+                            )
+                            if (state.relaxedIds) {
+                                Text(
+                                    text = stringResource(R.string.camera_test_relaxed),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun preflightMessage(reason: CameraProbe.Preflight): Int = when (reason) {
+    CameraProbe.Preflight.PAUSED -> R.string.camera_test_blocked_paused
+    CameraProbe.Preflight.SERVICE_OFF -> R.string.camera_test_blocked_service
+    CameraProbe.Preflight.NOT_INSTALLED -> R.string.camera_test_blocked_missing
+    CameraProbe.Preflight.CANNOT_LAUNCH -> R.string.camera_test_blocked_launch
+    // No se muestra nunca: READY no es un motivo para no probar.
+    CameraProbe.Preflight.READY -> R.string.camera_test_running
+}
+
+private fun probeMessage(result: CameraProbe.Result): Int = when (result) {
+    CameraProbe.Result.FOUND -> R.string.camera_test_found
+    CameraProbe.Result.FOUND_ALREADY_ON -> R.string.camera_test_found_on
+    CameraProbe.Result.NO_ROW -> R.string.camera_test_no_row
+    CameraProbe.Result.NO_PANEL -> R.string.camera_test_no_panel
+    CameraProbe.Result.NO_VIDEO_MODE -> R.string.camera_test_no_video
+    CameraProbe.Result.TIMEOUT -> R.string.camera_test_timeout
+}
+
+/**
+ * Selector de app de cámara: la misma lista que el de apps sensibles, con
+ * opción única y con las apps que pueden grabar video destacadas arriba. La
+ * lista NO se filtra por ese intent: un mod puede haberlo perdido del manifest
+ * y funcionar igual, y esconderlo sería elegir por el usuario.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun CameraPickerScreen(onBack: () -> Unit) {
+    val context = LocalContext.current
+    var apps by remember { mutableStateOf<List<InstalledApp>?>(null) }
+    var cameras by remember { mutableStateOf<Set<String>>(emptySet()) }
+    val selected = remember { Prefs.cameraPackage(context) }
+
+    LaunchedEffect(Unit) {
+        val launchers = loadInstalledApps(context)
+        val resolvers = withContext(Dispatchers.IO) { CameraApps.videoCameraPackages(context) }
+        // Una cámara puede resolver el intent de video sin tener ícono en el
+        // cajón: sin esto quedaría fuera de la lista y no se podría elegir.
+        val extra = withContext(Dispatchers.IO) {
+            resolvers
+                .filter { pkg -> pkg != context.packageName && launchers.none { it.pkg == pkg } }
+                .map { pkg ->
+                    InstalledApp(pkg, CameraApps.label(context, pkg) ?: pkg, builtin = false)
+                }
+        }
+        cameras = resolvers
+        apps = (launchers + extra).sortedBy { it.label.lowercase() }
+    }
+
+    BackHandler { onBack() }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text(stringResource(R.string.camera_pick_title)) },
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Text("←", style = MaterialTheme.typography.headlineSmall)
+                    }
+                },
+            )
+        },
+    ) { innerPadding ->
+        AppPickerBody(
+            modifier = Modifier.padding(innerPadding),
+            hint = stringResource(R.string.camera_pick_hint),
+            apps = apps,
+            topTitle = stringResource(R.string.camera_pick_section_cameras),
+            inTopSection = { it.pkg in cameras },
+        ) { app ->
+            CameraPickerRow(app = app, selected = app.pkg == selected) {
+                Prefs.setCameraPackage(context, app.pkg)
+                onBack()
+            }
+        }
+    }
+}
+
+@Composable
+private fun CameraPickerRow(app: InstalledApp, selected: Boolean, onSelect: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onSelect() }
+            .padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        RadioButton(selected = selected, onClick = null)
+        Spacer(Modifier.width(12.dp))
+        Column {
+            Text(text = app.label, style = MaterialTheme.typography.bodyLarge)
+            Text(
+                text = app.pkg,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
     }
 }
 

@@ -129,6 +129,11 @@ no need to disable accessibility.
   permissions) or **only when the Camera opens**, which keeps the accessibility
   service switched off the rest of the time. See
   [Activation modes](#activation-modes).
+- **Camera app selector**, for a patched Pixel Camera (a GCam mod): the service
+  can work on another camera app instead of Google's. It comes with a warning
+  and not a promise, plus a test that opens the chosen app and tells you
+  whether it really exposes the Video Boost row. See
+  [Patched camera apps](#patched-camera-apps-gcam-mods).
 - **Notification controls**: a switch per notice, a silence-everything master,
   and shortcuts to the Android channel settings.
 - **74 languages**: the UI labels it looks for are not guessed; they are
@@ -248,6 +253,48 @@ in case the callback does not arrive.
 and coming back does not switch the service off and on again. A sensitive app in
 the foreground cuts the grace short and switches off at once.
 
+## Patched camera apps (GCam mods)
+
+**Camera app** in the settings list picks which camera app the service works
+on. It defaults to Google's Pixel Camera
+(`com.google.android.GoogleCamera`), the only app this project is tested
+against: leave it alone and nothing about the app changes.
+
+The selector exists because a patched Pixel Camera is a different package, so
+the service never even looked at it. What cannot be promised is that a given
+mod works: it can carry a different interface, or one no accessibility service
+can read. So the screen says so, and then lets you find out:
+
+**Test this camera app** opens the chosen app in video mode, looks for the
+Video Boost row exactly the way the service does, and reports back. It never
+taps the toggle. Come back to the app to read the answer, which is one of:
+
+| Answer | What it means |
+|---|---|
+| Video Boost found | The service can turn it on in this app. |
+| Panel opened, no Video Boost row | The app cannot be used for this: either the phone lacks the feature or this build does not expose it. |
+| Panel-entry button not found | The app's interface is not the one the service knows. |
+| Video mode could not be confirmed | Nothing to conclude. Open the camera in video mode and test again. |
+| Ran out of time | The service never got a look at the camera. Try again. |
+
+The test needs the accessibility service, since that is the only thing that can
+read another app's screen. In on-demand mode it does not have to be on
+beforehand: opening the camera is what turns it on, which is exactly what the
+test does.
+
+Two details worth knowing if you maintain a mod:
+
+- The three `resource-id` selectors are built from the chosen package. Many mods
+  are repackaged by renaming the manifest package without touching the resource
+  table, so they run as `com.something.mod` while their nodes still say
+  `com.google.android.GoogleCamera:id/...`. For a non-default app the service
+  also matches those ids by name without the package in front, and the test
+  says when it had to.
+- Localized labels come from the real APK and a mod can carry different
+  strings. `tools/gen-labels.ps1 -Dump <path>` merges a new dump into
+  `CameraLabels.kt` instead of overwriting it, so a mod's strings can be added
+  without breaking users of Google's camera. See *maintenance* below.
+
 ## Notification controls
 
 **Notifications**, on the main screen, has a switch for every optional notice
@@ -298,6 +345,7 @@ more of both.
 | **"App blocked to protect your device" (Play Protect)** | Expected for any sideloaded accessibility app; not a defect. Tap **More details → Install anyway**, or temporarily disable Play Protect scanning. Obtainium avoids most of this. See the install section. |
 | **Can't enable the service ("Restricted setting")** | Normal for sideloaded apps on Android 13+. App info → ⋮ → **Allow restricted settings** → confirm, then enable it (see steps above). Installing via a session-based installer (SAI, or Obtainium) avoids this. |
 | **Service enabled, but Video Boost doesn't turn on** | Make sure the camera is in **Video** mode (Video Boost only exists there) and your device actually **has** Video Boost (Pixel Pro, 8 Pro+). Confirm the sparkle icon appears top-left. Check logs: `adb logcat -s VideoBoostAO`. |
+| **I use a patched Pixel Camera (GCam mod) and nothing happens** | The service only works on the camera app you picked under **Camera app**, Google's Pixel Camera by default. Pick the mod there and run **Test this camera app**: it will tell you whether that app exposes Video Boost at all. See [Patched camera apps](#patched-camera-apps-gcam-mods). |
 | **It worked, then stopped after a Pixel Camera update** | A Feature Drop changed the UI. See *maintenance* below: re-anchor the resource-id and regenerate the localized labels. Open an issue and I'll push a fix. |
 | **Nothing happens right after enabling** | Android sometimes needs a moment to bind a freshly enabled service. Close the camera fully and reopen it once. |
 | **Says it's on, but nothing happens, and all your other accessibility apps died too** | Some other app on your phone is holding Android's **UI automation** (`uiautomator`, Appium, an instrumented-test runner, or a desktop tool that leaves an agent running over ADB). While that agent lives, Android switches off **every** accessibility service on the device and wipes the enabled list. The app detects this, says *Blocked by another app*, posts a notification, and turns itself back on as soon as the agent goes away. To confirm and fix it now: `adb shell "ps -A \| grep app_process"` and kill the stray process. |
@@ -460,7 +508,11 @@ Pixel Camera Feature Drops can change texts, ids or view hierarchy.
 
 - The panel-entry `resource-id` lives in
   [`Selectors.kt`](app/src/main/java/com/agustin/videoboostao/Selectors.kt);
-  localized labels live in `CameraLabels.kt`.
+  localized labels live in `CameraLabels.kt`. The ids there are suffixes: the
+  full id is built with the camera app in use, which is Google's Pixel Camera
+  unless you changed it (see
+  [Patched camera apps](#patched-camera-apps-gcam-mods)). The two Compose test
+  tags of the supermode switcher carry no package prefix and are literals.
 - Re-anchor resource-ids with a live dump (camera in video mode, panel open):
 
   ```
@@ -476,6 +528,10 @@ Pixel Camera Feature Drops can change texts, ids or view hierarchy.
   aapt2 dump resources tools/gcam-base.apk > tools/gcam-resources.txt
   powershell tools/gen-labels.ps1
   ```
+
+  For another camera app, point the dump at its APK: `gen-labels.ps1` merges
+  what it finds into the existing lists rather than replacing them, so adding a
+  mod's strings cannot break users of Google's camera.
 
   Relevant resources: `string/sapphire_label` (row label), `string/mode_video`
   (mode chip), `string/sapphire_on_desc` (on-button content description),
