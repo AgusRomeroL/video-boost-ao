@@ -255,7 +255,7 @@
     <string name="nav_about_title">Acerca de, privacidad y código fuente</string>
     <string name="nav_about_sub">Qué hace exactamente, cada permiso explicado</string>
     <string name="about_what_title">Qué hace esta app, exactamente</string>
-    <string name="about_what_body">Vigila que Pixel Camera esté en modo video. Cuando aparece, abre el panel de Ajustes de video, lee el estado real del control de Video Boost, lo enciende solo si está apagado y cierra el panel: medio segundo. Eso es todo. Solo lee y toca controles dentro de Pixel Camera; los eventos de otras apps se usan únicamente para notar que la Cámara salió de pantalla o que se abrió una app sensible, y se descartan al instante.</string>
+    <string name="about_what_body">Vigila que Pixel Camera esté en modo video. Cuando aparece, abre el panel de Ajustes de video, lee el estado real del control de Video Boost, lo enciende solo si está apagado y cierra el panel: medio segundo. Eso es todo. Solo lee y toca controles dentro de la app de cámara que elegiste en App de cámara (la Pixel Camera de Google si no la cambiaste); los eventos de otras apps se usan únicamente para notar que la Cámara salió de pantalla o que se abrió una app sensible, y se descartan al instante.</string>
     <string name="about_never_title">Qué no hace nunca</string>
     <string name="about_never_body">Nunca lee ni guarda lo que hay en tu pantalla, no recolecta datos y no tiene analíticas, anuncios ni cuentas. Nada sale de tu teléfono: el único uso de red es consultar GitHub por versiones nuevas (y, si lo activás, la conexión ADB inalámbrica a tu propio teléfono por localhost).</string>
     <string name="about_open_title">Código abierto (MIT)</string>
@@ -263,7 +263,7 @@
     <string name="btn_view_source">Ver el código fuente en GitHub</string>
     <string name="about_perms_title">Cada permiso, explicado</string>
     <string name="perm_a11y_title">Servicio de accesibilidad</string>
-    <string name="perm_a11y_body">La única forma de tocar un control dentro de otra app sin root. Android advierte sobre él porque una app maliciosa podría abusarlo; acá solo toca Pixel Camera, y el código es abierto para que puedas verificarlo.</string>
+    <string name="perm_a11y_body">La única forma de tocar un control dentro de otra app sin root. Android advierte sobre él porque una app maliciosa podría abusarlo; acá solo toca la app de cámara que elegiste, y el código es abierto para que puedas verificarlo.</string>
     <string name="perm_internet_title">Internet</string>
     <string name="perm_internet_body">Se usa para exactamente una cosa: preguntarle a GitHub si hay una versión más nueva. Ningún otro tráfico, nunca.</string>
     <string name="perm_notif_title">Notificaciones</string>
@@ -280,4 +280,32 @@
 
     <!-- Pro-only -->
     <string name="pro_note">Funciona en modelos Pixel Pro con Video Boost (Pixel 8 Pro y modelos Pro posteriores).</string>
+
+    <!-- App de cámara -->
+    <string name="camera_card_title">App de cámara</string>
+    <string name="nav_camera_sub_default">Pixel Camera (recomendada)</string>
+    <string name="camera_card_body">Sobre qué app de cámara trabaja el servicio. Por defecto es la Pixel Camera de Google, la única con la que esta app está probada.</string>
+    <string name="camera_current_label">App de cámara actual</string>
+    <string name="camera_btn_change">Elegir otra app de cámara</string>
+    <string name="camera_btn_reset">Volver a Pixel Camera</string>
+    <string name="camera_warning">Una cámara parcheada (un mod de GCam) puede tener otra interfaz, o ninguna que este servicio pueda leer. Acá no se promete nada: hacé la prueba de abajo y comprobalo.</string>
+    <string name="camera_missing">Esta app ya no está instalada, así que no se va a activar nada. Elegí otra app de cámara o volvé a Pixel Camera.</string>
+    <string name="camera_pick_title">Elegir app de cámara</string>
+    <string name="camera_pick_hint">Elegí la app sobre la que debe trabajar el servicio. Primero van las que pueden grabar video; el resto de tus apps está más abajo, porque una cámara parcheada puede no declarar que graba video y servir igual.</string>
+    <string name="camera_pick_section_cameras">Apps de cámara</string>
+    <string name="camera_test_title">¿Esta app sirve?</string>
+    <string name="camera_test_body">La prueba abre la app elegida en modo video, busca la fila de Video Boost igual que el servicio y te dice qué encontró. No activa Video Boost. Volvé acá para leer la respuesta.</string>
+    <string name="camera_btn_test">Probar esta app de cámara</string>
+    <string name="camera_test_running">Probando. Si la cámara no abrió en modo video, pasá a ese modo y volvé acá.</string>
+    <string name="camera_test_found">Video Boost encontrado. El servicio puede activarlo en esta app.</string>
+    <string name="camera_test_found_on">Video Boost encontrado, y ya estaba activo. El servicio puede trabajar con esta app.</string>
+    <string name="camera_test_no_row">El panel de ajustes de video se abrió, pero no tiene fila de Video Boost. Esta app no sirve para Video Boost: o el teléfono no tiene la función, o esta versión no la expone.</string>
+    <string name="camera_test_no_panel">No apareció el botón que abre el panel de ajustes de video. La interfaz de esta app no es la que el servicio conoce, así que no puede trabajar con ella.</string>
+    <string name="camera_test_no_video">No se pudo confirmar el modo video, así que no hay nada que concluir sobre la fila de Video Boost. Abrí la cámara en modo video y probá de nuevo.</string>
+    <string name="camera_test_timeout">Se venció el plazo antes de que el servicio llegara a mirar la cámara. Probá de nuevo.</string>
+    <string name="camera_test_relaxed">Encontrado por el nombre del resource-id, sin el paquete delante: esta app conserva los nombres de recursos de Pixel Camera.</string>
+    <string name="camera_test_blocked_service">Primero activá el servicio de accesibilidad: es lo único que puede leer la pantalla de la cámara.</string>
+    <string name="camera_test_blocked_paused">La app está pausada, así que no hay nada que probar. Volvé a encenderla primero.</string>
+    <string name="camera_test_blocked_missing">Esa app ya no está instalada.</string>
+    <string name="camera_test_blocked_launch">Esta app no se puede abrir desde acá, así que no se puede probar.</string>
 </resources>

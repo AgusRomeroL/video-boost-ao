@@ -367,7 +367,7 @@ class BankWatchService : Service() {
             val fg = ForegroundApp.current(this)
             when {
                 fg == null -> Unit
-                fg == Selectors.CAMERA_PACKAGE -> {
+                fg == Prefs.cameraPackage(this) -> {
                     // El usuario quiere grabar YA: el retardo no debe dejarlo
                     // grabar sin Video Boost, que es el sentido de la app. Y si
                     // abrió la cámara, la app sensible ya quedó atrás.

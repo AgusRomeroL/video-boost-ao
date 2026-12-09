@@ -6,8 +6,9 @@
 #   3. <sdk>\build-tools\<ver>\aapt2 dump resources tools\gcam-base.apk > tools\gcam-resources.txt
 #   4. powershell tools\gen-labels.ps1
 #
-# Otro dump (p. ej. el de una version anterior de Pixel Camera, para sumar sus
-# cadenas):  powershell tools\gen-labels.ps1 -Dump <ruta>
+# Otro dump (el de una version anterior de Pixel Camera, o el de una camara
+# parcheada que el usuario eligio en la app, para sumar sus cadenas):
+#   powershell tools\gen-labels.ps1 -Dump <ruta>
 #
 # El script SUMA, no sobrescribe: los valores del dump van primero y los que ya
 # estaban en CameraLabels.kt se conservan detras. Los usuarios no actualizan

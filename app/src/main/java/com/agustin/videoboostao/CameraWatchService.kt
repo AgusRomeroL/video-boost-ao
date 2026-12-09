@@ -14,7 +14,9 @@ import android.util.Log
 
 /**
  * Motor del modo **bajo demanda** ([ActivationMode.ON_DEMAND]): el servicio de
- * accesibilidad está APAGADO salvo mientras Pixel Camera está en primer plano.
+ * accesibilidad está APAGADO salvo mientras la app de cámara está en primer
+ * plano. La app de cámara es la elegida en [Prefs.cameraPackage], que por
+ * defecto es la Pixel Camera de Google.
  *
  * Es lo que hace el modo posible: sin él nadie podría encender el servicio,
  * porque una app no puede activarse sola por API pública. Acá sí, porque el modo
@@ -210,7 +212,7 @@ class CameraWatchService : Service() {
             // quieta en primer plano deja de generar eventos).
             fg == null -> Unit
 
-            fg == Selectors.CAMERA_PACKAGE -> {
+            fg == Prefs.cameraPackage(this) -> {
                 awayCount = 0
                 cancelPendingDisable()
                 when {

@@ -118,6 +118,20 @@ at any time:
 
 ![Activation modes](tutorial-8-mode.png)
 
+### Camera app
+
+Which camera app the service works on. It defaults to Google's Pixel Camera and
+most people never touch it. It is here for a patched Pixel Camera (a GCam mod),
+which is a different package, so the service would never look at it.
+
+A mod is not promised to work: it can carry a different interface. So the screen
+warns you and lets you check it instead of guessing. **Test this camera app**
+opens the chosen app in video mode, looks for the Video Boost row the same way
+the service does, and tells you whether it found it. It never turns Video Boost
+on; come back to the app to read the answer.
+
+![Camera app and its test](tutorial-camera-app.png)
+
 ### Sensitive apps (banking)
 
 Banks block phones with an active accessibility service (anti-fraud). This

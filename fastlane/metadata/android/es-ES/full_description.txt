@@ -8,6 +8,7 @@ FUNCIONES
 
 * Reactiva el Video mejorado en cada sesión de cámara, que es justo lo que la cámara del Pixel se niega a recordar.
 * Dos modos de activación: siempre activo, que funciona en cualquier Pixel Pro sin permisos especiales, o solo cuando se abre la cámara, que mantiene el servicio de accesibilidad apagado el resto del tiempo.
+* Selector de aplicación de cámara, para una cámara del Pixel parcheada (un mod de GCam). Viene con una advertencia y no con una promesa, más una prueba que abre la aplicación elegida y te dice si de verdad expone la fila del Video mejorado.
 * 74 idiomas. Las etiquetas de la interfaz que busca no están adivinadas, se extraen directamente del APK real de la cámara del Pixel.
 * Compatible con idiomas de derecha a izquierda. En árabe, hebreo, farsi y urdu los botones están invertidos, y el servicio elige el correcto.
 * Idempotente y seguro. Lee el estado del botón antes de actuar, nunca apaga el Video mejorado, y se rinde en silencio si la interfaz de la cámara cambió.

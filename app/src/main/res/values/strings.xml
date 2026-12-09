@@ -255,7 +255,7 @@
     <string name="nav_about_title">About, privacy &amp; source code</string>
     <string name="nav_about_sub">What it does exactly, every permission explained</string>
     <string name="about_what_title">What this app does, exactly</string>
-    <string name="about_what_body">It watches for Pixel Camera in video mode. When it appears, it opens the Video Settings panel, reads the real state of the Video Boost toggle, turns it on only if it is off, and closes the panel, all in about half a second. That is all. It only reads and taps controls inside Pixel Camera; events from other apps are used solely to notice that the Camera left the screen or that a sensitive app opened, and are discarded on the spot.</string>
+    <string name="about_what_body">It watches for Pixel Camera in video mode. When it appears, it opens the Video Settings panel, reads the real state of the Video Boost toggle, turns it on only if it is off, and closes the panel, all in about half a second. That is all. It only reads and taps controls inside the camera app you picked under Camera app (Google\'s Pixel Camera unless you changed it); events from other apps are used solely to notice that the Camera left the screen or that a sensitive app opened, and are discarded on the spot.</string>
     <string name="about_never_title">What it never does</string>
     <string name="about_never_body">It never reads or stores what is on your screen, never collects data, and has no analytics, no ads and no accounts. Nothing leaves your phone: the only network use is checking GitHub for new versions (and, if you enable it, the wireless-ADB connection to your own phone over localhost).</string>
     <string name="about_open_title">Open source (MIT)</string>
@@ -263,7 +263,7 @@
     <string name="btn_view_source">View the source code on GitHub</string>
     <string name="about_perms_title">Every permission, explained</string>
     <string name="perm_a11y_title">Accessibility service</string>
-    <string name="perm_a11y_body">The only way to flip a switch inside another app without root. Android warns about it because a malicious app could abuse it; here it only touches Pixel Camera, and the code is open so you can verify that.</string>
+    <string name="perm_a11y_body">The only way to flip a switch inside another app without root. Android warns about it because a malicious app could abuse it; here it only touches the camera app you picked, and the code is open so you can verify that.</string>
     <string name="perm_internet_title">Internet</string>
     <string name="perm_internet_body">Used for exactly one thing: asking GitHub whether there is a newer version. No other traffic, ever.</string>
     <string name="perm_notif_title">Notifications</string>
@@ -280,4 +280,32 @@
 
     <!-- Pro-only -->
     <string name="pro_note">Works on Pixel Pro models with Video Boost (Pixel 8 Pro and newer Pro models).</string>
+
+    <!-- Camera app -->
+    <string name="camera_card_title">Camera app</string>
+    <string name="nav_camera_sub_default">Pixel Camera (recommended)</string>
+    <string name="camera_card_body">Which camera app the service works on. The default is Google\'s Pixel Camera, the only one this app is tested against.</string>
+    <string name="camera_current_label">Current camera app</string>
+    <string name="camera_btn_change">Choose another camera app</string>
+    <string name="camera_btn_reset">Go back to Pixel Camera</string>
+    <string name="camera_warning">A patched camera app (a GCam mod) can expose a different interface, or none this service can read. Nothing is promised here: run the test below and see for yourself.</string>
+    <string name="camera_missing">This app is not installed any more, so nothing will be activated. Choose another camera app, or go back to Pixel Camera.</string>
+    <string name="camera_pick_title">Choose camera app</string>
+    <string name="camera_pick_hint">Pick the app the service should work on. Apps that can record video come first; the rest of your apps are below, because a patched camera may not declare that it records video and can still work.</string>
+    <string name="camera_pick_section_cameras">Camera apps</string>
+    <string name="camera_test_title">Does this app work?</string>
+    <string name="camera_test_body">The test opens the chosen app in video mode, looks for the Video Boost row exactly as the service does, and tells you what it found. It does not turn Video Boost on. Come back here to read the answer.</string>
+    <string name="camera_btn_test">Test this camera app</string>
+    <string name="camera_test_running">Testing. If the camera did not open in video mode, switch to it, then come back here.</string>
+    <string name="camera_test_found">Video Boost found. The service can turn it on in this app.</string>
+    <string name="camera_test_found_on">Video Boost found, and it was already on. The service can work with this app.</string>
+    <string name="camera_test_no_row">The video settings panel opened but has no Video Boost row. This app cannot be used for Video Boost: either this phone does not have the feature or this build does not expose it.</string>
+    <string name="camera_test_no_panel">The button that opens the video settings panel was not found. This app\'s interface is not the one the service knows, so it cannot work with it.</string>
+    <string name="camera_test_no_video">Video mode could not be confirmed, so there is nothing to conclude about the Video Boost row. Open the camera in video mode and test again.</string>
+    <string name="camera_test_timeout">The test ran out of time before the service got a look at the camera. Try again.</string>
+    <string name="camera_test_relaxed">Matched by resource-id name without the package in front: this app keeps Pixel Camera\'s resource names.</string>
+    <string name="camera_test_blocked_service">Turn the accessibility service on first: it is the only thing that can read the camera screen.</string>
+    <string name="camera_test_blocked_paused">The app is paused, so there is nothing to test. Turn it back on first.</string>
+    <string name="camera_test_blocked_missing">That app is not installed any more.</string>
+    <string name="camera_test_blocked_launch">This app cannot be opened from here, so it cannot be tested.</string>
 </resources>

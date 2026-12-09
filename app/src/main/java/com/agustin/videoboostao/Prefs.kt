@@ -33,6 +33,11 @@ object Prefs {
     private const val KEY_BOOST_VIDEO = "boost_in_video"
     private const val KEY_BOOST_MAGIC_CAPTURE = "boost_in_magic_capture"
     private const val KEY_MAGIC_CAPTURE_SEEN = "magic_capture_seen"
+    private const val KEY_CAMERA_PACKAGE = "camera_package"
+    private const val KEY_PROBE_PACKAGE = "probe_package"
+    private const val KEY_PROBE_DEADLINE = "probe_deadline_at"
+    private const val KEY_PROBE_OUTCOME = "probe_outcome"
+    private const val KEY_PROBE_RELAXED = "probe_relaxed_ids"
 
     /** Tope del deslizador de la UI y del acumulado de esperas. */
     const val MAX_REENABLE_DELAY_MIN = 10
@@ -219,6 +224,94 @@ object Prefs {
     fun setMagicCaptureSeen(context: Context) {
         if (magicCaptureSeen(context)) return
         prefs(context).edit().putBoolean(KEY_MAGIC_CAPTURE_SEEN, true).apply()
+    }
+
+    // --- App de cámara ---
+
+    /**
+     * Paquete de la app de cámara sobre la que trabaja el servicio. Vacío en
+     * las preferencias = [Selectors.DEFAULT_CAMERA_PACKAGE], o sea la Pixel
+     * Camera de Google: quien no toque el selector no nota ninguna diferencia.
+     *
+     * Existe para las Pixel Camera parcheadas (los gcam mods), que son otro
+     * paquete. Que el servicio funcione con una no está garantizado, y por eso
+     * la pantalla que lo elige trae la prueba de [CameraProbe].
+     */
+    fun cameraPackage(context: Context): String =
+        prefs(context).getString(KEY_CAMERA_PACKAGE, null)
+            ?.takeIf { it.isNotBlank() }
+            ?: Selectors.DEFAULT_CAMERA_PACKAGE
+
+    /** ¿Sigue puesta la cámara de Google? Lo que decide si el servicio puede
+     *  relajar la búsqueda de resource-id (ver [VideoBoostService]). */
+    fun cameraPackageIsDefault(context: Context): Boolean =
+        cameraPackage(context) == Selectors.DEFAULT_CAMERA_PACKAGE
+
+    /** Guarda el paquete elegido; null o vacío vuelve al de Google. Borra
+     *  cualquier resultado de prueba: era de la app anterior. */
+    fun setCameraPackage(context: Context, pkg: String?) {
+        val clean = pkg?.trim()?.takeIf { it.isNotBlank() && it != Selectors.DEFAULT_CAMERA_PACKAGE }
+        prefs(context).edit()
+            .apply { if (clean == null) remove(KEY_CAMERA_PACKAGE) else putString(KEY_CAMERA_PACKAGE, clean) }
+            .remove(KEY_PROBE_PACKAGE)
+            .remove(KEY_PROBE_DEADLINE)
+            .remove(KEY_PROBE_OUTCOME)
+            .remove(KEY_PROBE_RELAXED)
+            .apply()
+    }
+
+    // --- Prueba de la app de cámara ---
+    //
+    // El estado de la prueba vive en las preferencias y no en memoria porque la
+    // cruzan dos procesos lógicos: la UI, que la pide y después se va a segundo
+    // plano (el sistema puede matarla mientras la cámara está delante), y el
+    // servicio de accesibilidad, que la ejecuta. Al volver al frente, la
+    // pantalla encuentra el resultado acá. La lógica vive en [CameraProbe].
+
+    /** Paquete de la prueba en curso o de la última terminada, o "" si nunca
+     *  se pidió ninguna. */
+    fun probePackage(context: Context): String =
+        prefs(context).getString(KEY_PROBE_PACKAGE, null).orEmpty()
+
+    /** Reloj de pared en el que la prueba en curso se da por vencida. */
+    fun probeDeadlineAt(context: Context): Long =
+        prefs(context).getLong(KEY_PROBE_DEADLINE, 0L)
+
+    /** Nombre del desenlace ([CameraProbe.Result]), o "" si sigue en curso. */
+    fun probeOutcome(context: Context): String =
+        prefs(context).getString(KEY_PROBE_OUTCOME, null).orEmpty()
+
+    /** La prueba encontró los nodos por sufijo de resource-id y no por el
+     *  paquete elegido (ver [VideoBoostService.nodesByViewId]). */
+    fun probeRelaxedIds(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_PROBE_RELAXED, false)
+
+    fun setProbeRequest(context: Context, pkg: String, deadlineAt: Long) {
+        prefs(context).edit()
+            .putString(KEY_PROBE_PACKAGE, pkg)
+            .putLong(KEY_PROBE_DEADLINE, deadlineAt)
+            .putString(KEY_PROBE_OUTCOME, "")
+            .putBoolean(KEY_PROBE_RELAXED, false)
+            .apply()
+    }
+
+    /** Guarda el desenlace, solo si sigue siendo la prueba de este paquete: una
+     *  que el usuario ya reemplazó no debe escribir nada. */
+    fun setProbeResult(context: Context, pkg: String, outcome: String, relaxedIds: Boolean) {
+        if (probePackage(context) != pkg) return
+        prefs(context).edit()
+            .putString(KEY_PROBE_OUTCOME, outcome)
+            .putBoolean(KEY_PROBE_RELAXED, relaxedIds)
+            .apply()
+    }
+
+    fun clearProbe(context: Context) {
+        prefs(context).edit()
+            .remove(KEY_PROBE_PACKAGE)
+            .remove(KEY_PROBE_DEADLINE)
+            .remove(KEY_PROBE_OUTCOME)
+            .remove(KEY_PROBE_RELAXED)
+            .apply()
     }
 
     // --- Modo de activación ---

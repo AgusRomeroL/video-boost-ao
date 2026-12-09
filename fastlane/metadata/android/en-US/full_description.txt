@@ -8,6 +8,7 @@ FEATURES
 
 * Re-enables Video Boost on every camera session, the thing Pixel Camera refuses to remember.
 * Two activation modes: always on, which works on any Pixel Pro with no special permissions, or only when the camera opens, which keeps the accessibility service switched off the rest of the time.
+* Camera app selector, for a patched Pixel Camera (a GCam mod). It comes with a warning and not a promise, plus a test that opens the chosen app and tells you whether it really exposes the Video Boost row.
 * 74 languages. The UI labels it looks for are not guessed, they are extracted directly from the real Pixel Camera APK.
 * Right-to-left aware. In Arabic, Hebrew, Farsi and Urdu the on and off buttons are mirrored, and the service picks the correct one.
 * Idempotent and safe. It reads the toggle state before acting, never turns Video Boost off, and gives up quietly if the camera UI changed.
