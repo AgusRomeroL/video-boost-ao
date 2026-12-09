@@ -126,10 +126,10 @@ no need to disable accessibility.
   choice shows up once the app has seen the Magic Capture tab in Pixel Camera,
   so open the Camera once first; on phones without the mode it never appears.
 - **Mode confirmation**, under **How it turns on**: the service waits until it
-  has read the same camera mode twice in a row before it acts, so a camera that
-  flashes video for an instant while it opens does not get Video Boost turned
-  on. The slider goes from one reading (act on the first look, as older
-  versions did) to five, and each extra reading costs about 150 ms.
+  has read the same camera mode three times in a row before it acts, so a
+  camera that flashes video for an instant while it opens does not get Video
+  Boost turned on. The slider goes from one reading (act on the first look, as
+  older versions did) to five, and each extra reading costs about 150 ms.
 - **Two activation modes**: always on (works on any Pixel Pro, no special
   permissions) or **only when the Camera opens**, which keeps the accessibility
   service switched off the rest of the time. See
