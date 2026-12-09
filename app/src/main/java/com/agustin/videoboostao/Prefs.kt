@@ -33,6 +33,7 @@ object Prefs {
     private const val KEY_BOOST_VIDEO = "boost_in_video"
     private const val KEY_BOOST_MAGIC_CAPTURE = "boost_in_magic_capture"
     private const val KEY_MAGIC_CAPTURE_SEEN = "magic_capture_seen"
+    private const val KEY_MODE_CONFIRM_READS = "mode_confirm_reads"
     private const val KEY_CAMERA_PACKAGE = "camera_package"
     private const val KEY_PROBE_PACKAGE = "probe_package"
     private const val KEY_PROBE_DEADLINE = "probe_deadline_at"
@@ -45,6 +46,12 @@ object Prefs {
     /** Gracia por defecto y tope del deslizador del modo bajo demanda. */
     const val DEFAULT_LINGER_SEC = 15
     const val MAX_LINGER_SEC = 60
+
+    /** Lecturas seguidas del mismo modo antes de actuar, y tope del deslizador.
+     *  Dos por defecto: filtra el parpadeo del arranque de la cámara costando
+     *  una lectura más (unos 150 ms). Uno es la conducta histórica. */
+    const val DEFAULT_MODE_CONFIRM_READS = 2
+    const val MAX_MODE_CONFIRM_READS = 5
 
     private fun prefs(context: Context): SharedPreferences =
         context.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE)
@@ -224,6 +231,32 @@ object Prefs {
     fun setMagicCaptureSeen(context: Context) {
         if (magicCaptureSeen(context)) return
         prefs(context).edit().putBoolean(KEY_MAGIC_CAPTURE_SEEN, true).apply()
+    }
+
+    /**
+     * Veces seguidas que hay que leer el mismo modo antes de tocar nada.
+     *
+     * Existe por el reporte de un Pixel 11 cuya cámara abre en modo foto: muy
+     * de vez en cuando terminaba en video con Video Boost encendido. El
+     * servicio no puede cambiar de modo, pero sí mirar demasiado pronto: el
+     * primer intento corre a los 150 ms de que la cámara pasa al frente, y si
+     * la cámara muestra video un instante mientras se acomoda al modo por
+     * defecto del usuario, abrirle el panel justo ahí puede dejarla donde
+     * estaba. Pedir que el modo se repita es lo que distingue el modo en el que
+     * el usuario está del que la cámara mostró de paso.
+     *
+     * Es ajustable porque el tamaño del parpadeo depende del teléfono y acá no
+     * se puede reproducir: 1 es la conducta de siempre, y cada lectura de más
+     * son unos 150 ms más de demora.
+     */
+    fun modeConfirmReads(context: Context): Int =
+        prefs(context).getInt(KEY_MODE_CONFIRM_READS, DEFAULT_MODE_CONFIRM_READS)
+            .coerceIn(1, MAX_MODE_CONFIRM_READS)
+
+    fun setModeConfirmReads(context: Context, reads: Int) {
+        prefs(context).edit()
+            .putInt(KEY_MODE_CONFIRM_READS, reads.coerceIn(1, MAX_MODE_CONFIRM_READS))
+            .apply()
     }
 
     // --- App de cámara ---

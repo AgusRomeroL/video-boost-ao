@@ -1102,6 +1102,70 @@ private fun ModeScreen(onBack: () -> Unit, onOpenAdvanced: () -> Unit) {
         // de Magic Capture en Pixel Camera, el único modo es Video y la
         // tarjeta sería un interruptor sin efecto.
         if (Prefs.magicCaptureSeen(context)) CameraModesCard()
+
+        ModeConfirmCard()
+    }
+}
+
+/**
+ * Cuántas lecturas seguidas del mismo modo exige el servicio antes de tocar
+ * algo.
+ *
+ * Esto no está acá por gusto de ajustar: un Pixel 11 cuya cámara abre en modo
+ * foto reportó que muy de vez en cuando terminaba en video con Video Boost
+ * encendido. El servicio no puede cambiar de modo, pero sí mirar demasiado
+ * pronto, y el tamaño de ese parpadeo depende del teléfono, así que el número
+ * lo elige quien lo sufre.
+ */
+@Composable
+private fun ModeConfirmCard() {
+    val context = LocalContext.current
+    var reads by remember { mutableIntStateOf(Prefs.modeConfirmReads(context)) }
+
+    Card(
+        shape = MaterialTheme.shapes.extraLarge,
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        ),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(
+            modifier = Modifier.padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = stringResource(R.string.mode_confirm_title),
+                    style = MaterialTheme.typography.titleSmall,
+                    modifier = Modifier.weight(1f),
+                )
+                Spacer(Modifier.width(12.dp))
+                Text(
+                    text = if (reads == 1) {
+                        stringResource(R.string.mode_confirm_value_one)
+                    } else {
+                        stringResource(R.string.mode_confirm_value, reads)
+                    },
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            }
+            Slider(
+                value = reads.toFloat(),
+                // Igual que el deslizador de la gracia: el estado se mueve en
+                // cada frame y en Prefs se escribe una sola vez, al soltar.
+                onValueChange = { reads = it.roundToInt() },
+                onValueChangeFinished = { Prefs.setModeConfirmReads(context, reads) },
+                valueRange = 1f..Prefs.MAX_MODE_CONFIRM_READS.toFloat(),
+                // Paradas en 1, 2... 5: cinco valores y tres intermedios.
+                steps = Prefs.MAX_MODE_CONFIRM_READS - 2,
+            )
+            Text(
+                text = stringResource(R.string.mode_confirm_hint),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
     }
 }
 
